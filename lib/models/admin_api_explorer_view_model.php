@@ -21,7 +21,6 @@ require_once __DIR__ . '/../helpers/corebb_url_helpers.php';
 
 /**
  * Usage: Build and process the api explorer admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */

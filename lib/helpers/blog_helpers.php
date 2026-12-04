@@ -19,14 +19,6 @@
 
 require_once __DIR__ . '/corebb_url_helpers.php';
 
-/**
- * Usage: Escape blog text in legacy PHP contexts.
- * Referenced by: older blog/admin snippets that do not render through Twig.
- */
-function corebb_blog_h($value): string {
-    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
 if (!defined('COREBB_BLOG_HELPERS_LOADED')) {
     define('COREBB_BLOG_HELPERS_LOADED', true);
 }

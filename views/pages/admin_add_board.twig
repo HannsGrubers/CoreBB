@@ -1,5 +1,4 @@
 {% include 'partials/admin_messages.twig' with {messages: model.messages|default([])} only %}
-{% set categories = model.categories|default([]) %}
 
 <div class="admin-overview admin-settings board-dir-form">
     <div class="admin-dash-heading">
@@ -19,12 +18,7 @@
         <form class="admin-settings-form" name="form1" method="post" action="{{ url('/admin/') }}?act=addboard">
             {% include 'partials/csrf_field.twig' %}
             <div class="corebb-admin-modern-grid">
-                <label for="corebbBoardCategory">Category</label>
-                <select id="corebbBoardCategory" name="catid">
-                    {% for category in categories %}
-                        <option value="{{ category.id|default(0) }}"{% if model.catid|default(0) == category.id|default(0) %} selected{% endif %}>{{ category.name|default('') }}{% if category.secure_archive|default(0) %} (Secure Archive){% endif %}</option>
-                    {% endfor %}
-                </select>
+                {% include 'partials/admin_board_parent.twig' with {model:model, editing:board.id|default(0), locked:secureLocked|default(false)} only %}
 
                 <label for="corebbBoardName">Full Board Name</label>
                 <input id="corebbBoardName" name="newboardname" type="text" value="{{ model.newboardname|default('') }}" size="50">

@@ -319,18 +319,6 @@ function corebb_admin_reindex_category_positions(): void
 }
 
 /**
- * Usage: Choose the next display position for a new board in a category.
- * Referenced by: corebb_admin_add_board_model().
- *
- * @param int $categoryId Category id.
- * @return int Next board sort position.
- */
-function corebb_admin_next_forum_position(int $categoryId): int
-{
-    return (int)db_value('SELECT COALESCE(MAX(position), 0) FROM forums WHERE categoryid = ?', [$categoryId], 0) + 1;
-}
-
-/**
  * Usage: Renumber board positions within one category after moves or deletes.
  * Referenced by: board-management helpers and models.
  *
@@ -375,6 +363,7 @@ function corebb_admin_add_category(string $name, int $private = 0, int $secureAr
  */
 function corebb_admin_delete_board_full(int $forumId): array
 {
+    if (corebb_tree_has_children('forums',$forumId)) { return [false,'Move the sub-boards before deleting their parent.']; }
     $forum = db_one('SELECT * FROM forums WHERE id = ? LIMIT 1', [$forumId]);
     if (!$forum) {
         return [false, 'Unknown board.'];
@@ -406,6 +395,7 @@ function corebb_admin_delete_board_full(int $forumId): array
  */
 function corebb_admin_move_board_contents_and_delete(int $fromForumId, int $toForumId): array
 {
+    if (corebb_tree_has_children('forums',$fromForumId)) { return [false,'Move the sub-boards before deleting their parent.']; }
     if ($fromForumId <= 0 || $toForumId <= 0 || $fromForumId === $toForumId) {
         return [false, 'Invalid source or destination board.'];
     }

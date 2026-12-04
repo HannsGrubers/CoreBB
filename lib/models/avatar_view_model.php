@@ -24,19 +24,6 @@ const COREBB_AVATAR_MAX_BYTES = 524288; // 512 KB
 const COREBB_AVATAR_UPLOAD_DIR = 'images/user_avatars';
 
 /**
- * Return the active database name for avatar schema checks.
- *
- * Usage: inspect INFORMATION_SCHEMA before adding avatar/icon columns.
- * Referenced by: avatar table and column existence helpers.
- *
- * @return string Current database/schema name.
- */
-function corebb_avatar_db_name(): string
-{
-    return corebb_db_connection_name();
-}
-
-/**
  * Validate a table or column identifier used in avatar schema SQL.
  *
  * Usage: reject unsafe dynamic identifiers before composing ALTER/lookup SQL.
@@ -75,7 +62,7 @@ function corebb_avatar_quote_identifier(string $identifier): string
  */
 function corebb_avatar_table_exists(string $table): bool
 {
-    $db = corebb_avatar_db_name();
+    $db = corebb_db_connection_name();
     if ($db === '' || !corebb_avatar_valid_identifier($table)) {
         return false;
     }
@@ -99,7 +86,7 @@ function corebb_avatar_table_exists(string $table): bool
  */
 function corebb_avatar_column_exists(string $table, string $column): bool
 {
-    $db = corebb_avatar_db_name();
+    $db = corebb_db_connection_name();
     if ($db === '' || !corebb_avatar_valid_identifier($table) || !corebb_avatar_valid_identifier($column)) {
         return false;
     }

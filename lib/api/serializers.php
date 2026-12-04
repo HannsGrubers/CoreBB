@@ -94,6 +94,8 @@ function corebb_api_forum(array $forum): array
     return [
         'id' => $forumId,
         'categoryId' => (int)($forum['categoryid'] ?? 0),
+        'parentId' => (int)($forum['parent_id'] ?? 0),
+        'depth' => (int)($forum['depth'] ?? 0),
         'name' => (string)($forum['name'] ?? ''),
         'description' => corebb_api_plain_text($forum['description'] ?? ''),
         'topicCount' => (int)($forum['_topic_count'] ?? 0),
@@ -141,6 +143,14 @@ function corebb_api_index(array $model): array
         ];
     }
 
+    if (isset($model['directory'])) {
+        $byId = array_column($categories,null,'id');
+        $categories = [];
+        foreach ($model['directory'] as $entry) {
+            $cat = $entry['category'];
+            $categories[] = $byId[$cat['id']] + ['parentId'=>(int)$cat['parent_id'],'path'=>$cat['path_name']];
+        }
+    }
     return [
         'message' => (string)($model['message'] ?? ''),
         'expandedCategoryId' => isset($model['expandedCategoryId']) ? (int)$model['expandedCategoryId'] : null,
@@ -207,6 +217,7 @@ function corebb_api_board(array $model): array
 {
     return [
         'id' => (int)($model['boardId'] ?? 0),
+        'subBoards' => $model['subBoards'] ?? [],
         'name' => (string)($model['boardName'] ?? ''),
         'description' => corebb_api_plain_text($model['boardDescription'] ?? ''),
         'archiveReadOnly' => !empty($model['archiveReadOnly']),

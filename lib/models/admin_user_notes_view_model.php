@@ -24,7 +24,6 @@ const COREBB_ADMIN_NOTES_PER_PAGE = 20;
 
 /**
  * Usage: Check whether an admin-notes table exists.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @return bool True when the check passes or mutation succeeds.
@@ -43,7 +42,6 @@ function corebb_admin_notes_table_exists(string $table): bool
 
 /**
  * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return void No return value.
  */
@@ -67,7 +65,6 @@ function corebb_admin_notes_ensure_schema(): void
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.

@@ -8,7 +8,7 @@
                 <div class="board-dir-parent"><a href="{{ url('/admin/?act=manageboards') }}">Manage Boards</a></div>
                 <h1>Confirm New Category</h1>
                 <div class="corebb-admin-modern-meta">
-                    <span>{{ model.catname|default('Unnamed Category') }}</span>
+                    <span>{% for node in model.categories %}{% if node.id == model.parent_id %}{{ node.path_name }} › {% endif %}{% endfor %}{{ model.catname|default('Unnamed Category') }}</span>
                     {% if model.private|default(0) %}<span>Private</span>{% endif %}
                     {% if model.secure_archive|default(0) %}<span>Secure Archive</span>{% endif %}
                     {% if model.default_open|default(0) %}<span>Default Open</span>{% endif %}
@@ -27,6 +27,7 @@
                 <input type="hidden" name="RadioGroup1" value="{{ model.private|default(0) ? 1 : 0 }}">
                 <input type="hidden" name="secure_archive" value="{{ model.secure_archive|default(0) ? 1 : 0 }}">
                 <input type="hidden" name="default_open" value="{{ model.default_open|default(0) ? 1 : 0 }}">
+                <input type="hidden" name="parent_id" value="{{ model.parent_id }}">
                 <input type="hidden" name="confirmed" value="1">
                 <div class="corebb-admin-modern-submit">
                     <button class="board-editor-button" type="submit">Yes, Add Category</button>
@@ -56,6 +57,7 @@
             <form class="admin-settings-form" method="post" action="{{ url('/admin/') }}?act=add_category&amp;method=post">
                 {% include 'partials/csrf_field.twig' %}
                 <div class="corebb-admin-modern-grid">
+                    {% include 'partials/admin_board_parent.twig' with {model:model, category_parent:true, editing:category.id|default(0), selected:category.parent_id|default(model.parent_id|default(0)), locked:secureLocked|default(false)} only %}
                     <label for="corebbCategoryName">Category Name</label>
                     <input id="corebbCategoryName" type="text" name="catname" size="40" value="{{ model.catname|default('') }}">
 

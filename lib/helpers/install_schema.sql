@@ -46,6 +46,7 @@ CREATE TABLE `blogs_posts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `boards` (
+  `parent_id` int(11) DEFAULT NULL,
   `id` int(11) NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `private` tinyint(1) NOT NULL DEFAULT '0',
@@ -108,6 +109,7 @@ CREATE TABLE `favoriteboards` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `forums` (
+  `parent_id` int(11) DEFAULT NULL,
   `board_type` varchar(20) NOT NULL DEFAULT 'discussion',
   `categoryid` int(11) NOT NULL DEFAULT '0',
   `description` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
@@ -486,6 +488,7 @@ ALTER TABLE `blogs_posts`
 
 ALTER TABLE `boards`
   ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_parent_position` (`parent_id`,`position`),
   ADD KEY `idx_boards_private_id` (`private`,`id`),
   ADD KEY `idx_boards_secure_archive_id` (`secure_archive`,`id`),
   ADD KEY `idx_boards_position_id` (`position`,`id`);
@@ -514,6 +517,7 @@ ALTER TABLE `favoriteboards`
 
 ALTER TABLE `forums`
   ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_parent_position` (`parent_id`,`position`),
   ADD KEY `idx_forums_category_position` (`categoryid`,`position`),
   ADD KEY `idx_forums_legacy_board` (`legacy_board_id`),
   ADD KEY `idx_forums_private_category` (`private`,`categoryid`),

@@ -118,7 +118,7 @@ function corebb_admin_updates_model(array $viewer, array $request, array $post, 
                     throw new RuntimeException('No upgrade lock exists.');
                 }
                 $disableMaintenance = (string)($post['disable_maintenance'] ?? '') === '1';
-                corebb_update_clear_upgrade_lock($disableMaintenance);
+                corebb_update_clear_upgrade_lock($disableMaintenance, (string)($post['lock_token'] ?? ''));
                 $messages[] = $disableMaintenance
                     ? 'Upgrade lock cleared and maintenance mode disabled.'
                     : 'Upgrade lock cleared.';

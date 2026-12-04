@@ -1,8 +1,8 @@
-{% set branches = model.openCategories|default([]) %}
+{% set branches = model.directory|default(model.openCategories|default([])) %}
 {% if not model.expandedCategory and model.favorites %}
     {% set branches = [{category: {title: 'Your Favorite Boards', category_id: 'favorites'}, forums: model.favorites}]|merge(branches) %}
 {% endif %}
-{% set closed = model.collapsedCategories|default([]) %}
+{% set closed = model.directory is defined ? [] : model.collapsedCategories|default([]) %}
 {% if model.expandedCategory %}
     {% set closed = [{title: 'Your Favorite Boards', expand_url: '/', category_id: 'favorites'}]|merge(closed) %}
 {% endif %}
@@ -11,7 +11,10 @@
         <h2>Browse</h2>
         <a class="signal-category-choice" data-directory-choice href="#signal-directory" aria-current="true">All boards</a>
         {% for branch in branches %}
-            <a class="signal-category-choice" data-directory-choice href="#signal-category-{{ branch.category.category_id|default('open-' ~ loop.index) }}">{{ branch.category.title }}<span>{{ branch.forums|length }}</span></a>
+            {% set category = branch.category %}
+            <a class="signal-category-choice"{% if category.depth %} style="padding-inline-start:{{ 1 + min(category.depth,4) * 0.8 }}em" title="{{ category.path_name }}"{% endif %}
+                {% if branch.closed %}href="{{ url(category.expand_url) }}"{% else %}data-directory-choice href="#signal-category-{{ category.category_id|default('open-' ~ loop.index) }}"{% endif %}
+            >{{ category.title }}{% if branch.closed %}<span aria-hidden="true">›</span>{% elseif branch.forums %}<span>{{ branch.forums|length }}</span>{% endif %}</a>
         {% endfor %}
         {% for category in closed %}
             <a class="signal-category-choice" aria-label="Expand {{ category.title }}" href="{{ url(category.expand_url) }}#signal-category-{{ category.category_id|default(category.id) }}">{{ category.title }}<span aria-hidden="true">›</span></a>
@@ -23,11 +26,15 @@
             <label class="signal-filter" hidden><input type="search" aria-label="Filter visible boards" placeholder="Filter boards"></label>
         </header>
         {% if model.message %}<p class="signal-index-note">{{ model.message }}</p>{% endif %}
-        {% for branch in branches %}
+        {% set roots = model.categoryBranches is defined ? model.categoryBranches[0] : branches %}
+        {% if model.categoryBranches is defined and not model.expandedCategory and model.favorites %}
+            {% set roots = [branches|first]|merge(roots) %}
+        {% endif %}
+        {% for branch in roots %}
             {% include 'partials/index_branch.twig' with {
                 category: branch.category, anchor: branch.category.category_id|default('open-' ~ loop.index), forums: branch.forums,
                 hiddenCount: branch.hiddenEmptyArchiveBoardCount, emptyCount: branch.emptySecureArchiveBoardCount,
-                showEmpty: model.showEmptyArchiveBoards
+                showEmpty: model.showEmptyArchiveBoards, closed:branch.closed, groups:model.categoryBranches|default({})
             } only %}
         {% endfor %}
         {% if not branches and not model.message %}<p class="signal-index-note">{{ closed ? 'Choose a category to browse its boards.' : 'No boards are available.' }}</p>{% endif %}
@@ -38,7 +45,8 @@
 (() => {
     const directory = document.getElementById('signal-directory');
     const choices = [...directory.querySelectorAll('[data-directory-choice]')];
-    const sections = [...directory.querySelectorAll('.signal-branch')];
+    // Visit children first so a matching board keeps its enclosing categories visible.
+    const sections = [...directory.querySelectorAll('.signal-branch')].reverse();
     const filter = directory.querySelector('.signal-filter');
     const input = filter.querySelector('input');
     filter.hidden = sections.length === 0;
@@ -51,15 +59,19 @@
             else link.removeAttribute('aria-current');
         }
         for (const section of sections) {
+            const parentIds = (section.dataset.ancestors || '').split(' ');
+            const inCategory = selected === choices[0] || selected.hash === '#' + section.id
+                || parentIds.includes(selected.hash.replace('#signal-category-', ''));
             let matches = 0;
-            for (const row of section.querySelectorAll('.signal-board')) {
+            for (const row of section.querySelectorAll(':scope > .signal-boards > .signal-board')) {
                 const text = row.querySelector('.signal-board-copy').textContent.toLocaleLowerCase();
-                row.hidden = !text.includes(query);
+                row.hidden = !inCategory || !text.includes(query);
                 if (!row.hidden) matches++;
             }
-            const inCategory = selected === choices[0] || selected.hash === '#' + section.id;
-            section.hidden = !inCategory || (query !== '' && !matches);
-            if (inCategory) total += matches;
+            for (const note of section.querySelectorAll(':scope > .signal-index-note')) note.hidden = !inCategory || !!query;
+            const visibleChild = section.querySelector(':scope > .signal-subcategories > .signal-branch:not([hidden])');
+            section.hidden = !visibleChild && !(inCategory && (!query || matches));
+            total += matches;
         }
         directory.querySelector('.signal-no-matches').hidden = !query || total > 0;
     }

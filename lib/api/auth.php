@@ -30,6 +30,7 @@ require_once dirname(__DIR__) . '/helpers/email_verification_helpers.php';
  */
 function corebb_api_auth_expiry($value): int
 {
+    if ($value === 'never') { return 0; }
     $expiry = (int)$value;
     // Keep mobile session duration choices explicit instead of accepting an
     // arbitrary client-provided timestamp or number of seconds.
@@ -71,8 +72,6 @@ function corebb_api_auth_refresh_viewer(int $userId): array
  */
 function corebb_api_auth_login(array $data): array
 {
-    global $CookieDomain;
-
     $username = trim((string)($data['username'] ?? $data['user'] ?? ''));
     $password = (string)($data['password'] ?? '');
     if ($username === '' || $password === '') {
@@ -111,18 +110,8 @@ function corebb_api_auth_login(array $data): array
     $now = convert_to_timestamp_raw(time());
     $ip = str_replace('.', '-', corebb_security_client_ip());
     $duration = corebb_api_auth_expiry($data['expiry'] ?? $data['expires_in'] ?? 86400);
-    $expiresAt = time() + $duration;
-    $loginToken = corebb_auth_create_login_token($userId, $expiresAt);
-
-    $cookie = corebb_security_sign_login_cookie([
-        'userid' => $userId,
-        'username' => (string)($userRow['username'] ?? $username),
-        'selector' => $loginToken['selector'],
-        'token' => $loginToken['token'],
-        'expiretime' => $expiresAt,
-    ]);
-
-    if (!corebb_security_set_cookie('BoardCookieV3', serialize($cookie), $expiresAt, '/', $CookieDomain ?: '')) {
+    $expiresAt = $duration === 0 ? 0 : time() + $duration;
+    if (!corebb_auth_issue_login_cookie($userId, (string)$userRow['username'], $expiresAt)) {
         corebb_api_error('login_cookie_failed', 'Unable to set login cookie.', 500);
     }
 

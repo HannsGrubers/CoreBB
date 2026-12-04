@@ -59,13 +59,9 @@
                 <td class="BoardRowA wb-text-right" style="width: 165px;"><b>Reason:</b></td>
                 <td class="BoardRowB">
                     <select name="reason_type">
-                        <option value="TOS_Violation">TOS Violation</option>
-                        <option value="Language">Language</option>
-                        <option value="Spamming">Spamming</option>
-                        <option value="Trolling">Trolling</option>
-                        <option value="Harassment">Harassment</option>
-                        <option value="Personal_Attack">Personal Attack</option>
-                        <option value="Other">Other</option>
+                        {% for reason in model.reasons %}
+                            <option value="{{ reason }}"{% if reason == model.input.reason %} selected{% endif %}>{{ reason|replace({'_':' '}) }}</option>
+                        {% endfor %}
                     </select>
                 </td>
             </tr>
@@ -73,17 +69,15 @@
                 <td class="BoardRowA wb-text-right"><b>Severity:</b></td>
                 <td class="BoardRowB">
                     <select name="severity">
-                        <option value="1">1 - Low</option>
-                        <option value="2">2</option>
-                        <option value="3">3 - Medium</option>
-                        <option value="4">4</option>
-                        <option value="5">5 - High</option>
+                        {% for severity, label in {1:'1 - Low', 2:'2', 3:'3 - Medium', 4:'4', 5:'5 - High'} %}
+                            <option value="{{ severity }}"{% if severity == model.input.severity %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
                     </select>
                 </td>
             </tr>
             <tr>
                 <td class="BoardRowA wb-valign-top wb-text-right"><b>Comments:</b><br><span class="InputNotes">Required Input.<br>Board codes are allowed.<br>HTML is not allowed.</span></td>
-                <td class="BoardRowB"><textarea name="comments" rows="5" cols="70" wrap="soft"></textarea></td>
+                <td class="BoardRowB"><textarea name="comments" rows="5" cols="70" wrap="soft">{{ model.input.comments }}</textarea></td>
             </tr>
             <tr>
                 <td class="BoardRowA">&nbsp;</td>

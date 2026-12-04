@@ -3402,3 +3402,47 @@ html.corebb-dark-mode body.wb-vn-eol .corebb-post-composer__board {
 }
 .corebb-maintenance-notice { max-width: 42rem; margin: clamp(2rem, 12vh, 8rem) auto; padding: 1rem 1.5rem; border-inline-start: 3px solid #b57951; font: 1rem/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
 .corebb-maintenance-notice h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.2; }
+
+/* Paint full-width rows. Indent the names inside them, with one guide per parent. */
+.wb-category-forest {
+    container-type: inline-size;
+    --branch-step: clamp(14px, 1.2cqi, 18px);
+    --branch-rule: var(--corebb-divider);
+}
+.wb-category-table { width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
+.wb-category-marker { width: 12px; }
+.wb-category-stat { width: 10%; width: 10cqi; }
+.wb-category-children { position: relative; }
+.wb-category-children::before {
+    content: ''; position: absolute; z-index: 1; pointer-events: none;
+    inset-block: 1px; inset-inline-start: calc(12px + var(--branch-level) * var(--branch-step));
+    border-inline-start: 1px solid var(--branch-rule); opacity: .6;
+}
+.wb-category-children .wb-board-indent { margin-inline-start: calc(var(--branch-level) * var(--branch-step)); }
+body.wb-vn-eol .wb-category-children .wb-category-table :is(.wb-board-empty-row, .wb-board-note-row) > td[colspan] {
+    padding-inline-start: calc(var(--branch-level) * var(--branch-step)) !important;
+}
+.wb-subcategory-heading {
+    position: relative;
+    margin: 1px 1px 0;
+    line-height: 1.4;
+    font-family: inherit;
+    font-size: 1em;
+}
+.wb-subcategory-heading::before {
+    content: ''; position: absolute; pointer-events: none; top: 50%;
+    inset-inline-start: calc(11px + (var(--branch-level) - 1) * var(--branch-step));
+    width: 5px; border-block-start: 1px solid var(--branch-rule); opacity: .6;
+}
+body.wb-vn-eol .wb-subcategory-heading a:any-link {
+    display: block; padding: 2px 5px; padding-inline-start: calc(6px + var(--branch-level) * var(--branch-step));
+    text-decoration: none;
+}
+body.wb-vn-eol .wb-subcategory-heading a:is(:hover,:focus-visible) { text-decoration: underline; }
+.wb-subcategory-toggle { margin-inline-end: .5em; }
+.wb-child-columns th { height: 0; padding: 0; border: 0; line-height: 0; }
+.wb-child-columns span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+@container (max-width: 640px) {
+    .wb-category-stat { width: 16cqi; }
+    .wb-category-table td { overflow-wrap: anywhere; }
+}

@@ -29,23 +29,7 @@ require_once __DIR__ . '/../helpers/admin_board_filter_helpers.php';
 require_once __DIR__ . '/admin_user_tools_view_model.php';
 
 /**
- * Usage: Quote and validate an identifier for mod-request SQL.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param string $identifier User, table, or column identifier.
- * @return string Normalized or display-ready string.
- */
-function corebb_mod_requests_identifier(string $identifier): string
-{
-    if (!preg_match('/^[A-Za-z0-9_]+$/', $identifier)) {
-        throw new InvalidArgumentException('Invalid database identifier.');
-    }
-    return '`' . str_replace('`', '``', $identifier) . '`';
-}
-
-/**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param int $maxBytes Maximum bytes to keep.
@@ -111,92 +95,71 @@ function corebb_mod_request_display_url(string $url, int $topicId, int $boardId 
 }
 
 /**
- * Usage: Check whether a mod-request table exists.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param string $table Database table name.
- * @return bool True when the check passes or mutation succeeds.
+ * Check the report table once per connection and repair pre-installer layouts on demand.
+ * Only the report submission and review pages need this compatibility path.
  */
-function corebb_mod_requests_table_exists(string $table): bool
+function corebb_mod_requests_ensure_schema(): bool
 {
-    corebb_mod_requests_identifier($table);
-    return db_exists('SHOW TABLES LIKE ?', [$table]);
-}
-
-/**
- * Usage: Check whether a mod-request column exists.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param string $table Database table name.
- * @param string $column Database column name.
- * @return bool True when the check passes or mutation succeeds.
- */
-function corebb_mod_requests_column_exists(string $table, string $column): bool
-{
-    $tableSafe = corebb_mod_requests_identifier($table);
-    return db_exists("SHOW COLUMNS FROM {$tableSafe} LIKE ?", [$column]);
-}
-
-/**
- * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @return void No return value.
- */
-function corebb_mod_requests_ensure_schema(): void
-{
-    db_run("CREATE TABLE IF NOT EXISTS `mod_requests` (
-        `id` INT(11) NOT NULL AUTO_INCREMENT,
-        `postid` INT(11) NOT NULL DEFAULT 0,
-        `topicid` INT(11) NOT NULL DEFAULT 0,
-        `boardid` INT(11) NOT NULL DEFAULT 0,
-        `reporterid` INT(11) NOT NULL DEFAULT 0,
-        `reported_userid` INT(11) NOT NULL DEFAULT 0,
-        `reason_type` VARCHAR(64) NOT NULL DEFAULT '',
-        `comments` TEXT NULL,
-        `severity` TINYINT(3) NOT NULL DEFAULT 1,
-        `url` VARCHAR(255) NOT NULL DEFAULT '',
-        `status` VARCHAR(32) NOT NULL DEFAULT 'new',
-        `created_at` VARCHAR(64) NOT NULL DEFAULT '',
-        `created_ip` VARCHAR(64) NOT NULL DEFAULT '',
-        `handled_by` INT(11) NOT NULL DEFAULT 0,
-        `handled_at` VARCHAR(64) NOT NULL DEFAULT '',
-        `handler_note` TEXT NULL,
-        PRIMARY KEY (`id`),
-        KEY `idx_mod_requests_status` (`status`),
-        KEY `idx_mod_requests_postid` (`postid`),
-        KEY `idx_mod_requests_reporterid` (`reporterid`),
-        KEY `idx_mod_requests_created` (`created_at`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    static $ready = null;
+    $connection = corebb_db_connection();
+    if (!$connection) {
+        return false;
+    }
+    if ($connection === $ready) {
+        return true;
+    }
 
     $columns = [
-        'postid' => "ALTER TABLE `mod_requests` ADD `postid` INT(11) NOT NULL DEFAULT 0",
-        'topicid' => "ALTER TABLE `mod_requests` ADD `topicid` INT(11) NOT NULL DEFAULT 0",
-        'boardid' => "ALTER TABLE `mod_requests` ADD `boardid` INT(11) NOT NULL DEFAULT 0",
-        'reporterid' => "ALTER TABLE `mod_requests` ADD `reporterid` INT(11) NOT NULL DEFAULT 0",
-        'reported_userid' => "ALTER TABLE `mod_requests` ADD `reported_userid` INT(11) NOT NULL DEFAULT 0",
-        'reason_type' => "ALTER TABLE `mod_requests` ADD `reason_type` VARCHAR(64) NOT NULL DEFAULT ''",
-        'comments' => "ALTER TABLE `mod_requests` ADD `comments` TEXT NULL",
-        'severity' => "ALTER TABLE `mod_requests` ADD `severity` TINYINT(3) NOT NULL DEFAULT 1",
-        'url' => "ALTER TABLE `mod_requests` ADD `url` VARCHAR(255) NOT NULL DEFAULT ''",
-        'status' => "ALTER TABLE `mod_requests` ADD `status` VARCHAR(32) NOT NULL DEFAULT 'new'",
-        'created_at' => "ALTER TABLE `mod_requests` ADD `created_at` VARCHAR(64) NOT NULL DEFAULT ''",
-        'created_ip' => "ALTER TABLE `mod_requests` ADD `created_ip` VARCHAR(64) NOT NULL DEFAULT ''",
-        'handled_by' => "ALTER TABLE `mod_requests` ADD `handled_by` INT(11) NOT NULL DEFAULT 0",
-        'handled_at' => "ALTER TABLE `mod_requests` ADD `handled_at` VARCHAR(64) NOT NULL DEFAULT ''",
-        'handler_note' => "ALTER TABLE `mod_requests` ADD `handler_note` TEXT NULL",
+        'postid' => 'INT(11) NOT NULL DEFAULT 0',
+        'topicid' => 'INT(11) NOT NULL DEFAULT 0',
+        'boardid' => 'INT(11) NOT NULL DEFAULT 0',
+        'reporterid' => 'INT(11) NOT NULL DEFAULT 0',
+        'reported_userid' => 'INT(11) NOT NULL DEFAULT 0',
+        'reason_type' => "VARCHAR(64) NOT NULL DEFAULT ''",
+        'comments' => 'TEXT NULL',
+        'severity' => 'TINYINT(3) NOT NULL DEFAULT 1',
+        'url' => "VARCHAR(255) NOT NULL DEFAULT ''",
+        'status' => "VARCHAR(32) NOT NULL DEFAULT 'new'",
+        'created_at' => "VARCHAR(64) NOT NULL DEFAULT ''",
+        'created_ip' => "VARCHAR(64) NOT NULL DEFAULT ''",
+        'handled_by' => 'INT(11) NOT NULL DEFAULT 0',
+        'handled_at' => "VARCHAR(64) NOT NULL DEFAULT ''",
+        'handler_note' => 'TEXT NULL',
     ];
-
-    foreach ($columns as $column => $sql) {
-        if (!corebb_mod_requests_column_exists('mod_requests', $column)) {
-            db_run($sql);
+    $probe = 'SELECT id, ' . implode(', ', array_keys($columns)) . ' FROM mod_requests LIMIT 0';
+    if (!db_run($probe)) {
+        $existing = db_column("SELECT COLUMN_NAME FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mod_requests'");
+        if (db_error() !== '') {
+            return false;
+        }
+        if (!$existing) {
+            $definitions = ['id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY'];
+            foreach ($columns as $name => $definition) {
+                $definitions[] = "$name $definition";
+            }
+            $definitions[] = 'KEY idx_mod_requests_status (status)';
+            $definitions[] = 'KEY idx_mod_requests_postid (postid)';
+            $definitions[] = 'KEY idx_mod_requests_reporterid (reporterid)';
+            $definitions[] = 'KEY idx_mod_requests_created (created_at)';
+            db_run('CREATE TABLE IF NOT EXISTS mod_requests (' . implode(', ', $definitions)
+                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        } else {
+            foreach (array_diff_key($columns, array_flip($existing)) as $name => $definition) {
+                db_run("ALTER TABLE mod_requests ADD COLUMN $name $definition");
+            }
+        }
+        // Another request can add the same column. Trust the resulting shape before caching success.
+        if (!db_run($probe)) {
+            return false;
         }
     }
+    $ready = $connection;
+    return true;
 }
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -207,7 +170,6 @@ function corebb_mod_request_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -219,7 +181,6 @@ function corebb_mod_request_check_token(array $post): bool
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $postId Post id.
  * @param bool $includeDeleted Whether deleted rows may be returned.
@@ -246,14 +207,15 @@ function corebb_mod_request_fetch_post(int $postId, bool $includeDeleted = false
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $requestId Moderation request id.
  * @return array|false Data row when found, otherwise false.
  */
 function corebb_mod_request_fetch_request(int $requestId,array $viewer): array|false
 {
-    corebb_mod_requests_ensure_schema();
+    if (!corebb_mod_requests_ensure_schema()) {
+        return false;
+    }
     [$visible,$params]=corebb_private_sql_visible_board_clause('f','b',(int)$viewer['id'],(int)$viewer['accesslevel']);
     return db_one(
         'SELECT mr.id, mr.postid, mr.topicid, mr.boardid, mr.reporterid, mr.reported_userid, mr.reason_type, mr.comments, mr.severity, mr.status, mr.created_at, mr.handled_by, mr.handled_at, mr.handler_note,
@@ -270,7 +232,6 @@ function corebb_mod_request_fetch_request(int $requestId,array $viewer): array|f
 
 /**
  * Usage: Convert a mod-request status into display text.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $status Request/report status.
  * @return string Normalized or display-ready string.
@@ -287,22 +248,16 @@ function corebb_mod_requests_status_label(string $status): string
 }
 
 /**
- * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param array $viewer Current admin user row.
- * @return int Numeric result for the caller.
+ * Count visible open reports for the admin sidebar. A missing legacy table yields zero until a report page initializes it.
  */
 function corebb_mod_requests_new_count(array $viewer): int
 {
-    corebb_mod_requests_ensure_schema();
-    [$visibleSql, $visibleParams] = corebb_private_sql_visible_board_clause('f', 'b', (int)($viewer['id'] ?? 0), (int)($viewer['accesslevel'] ?? 0));
+    [$visibleSql, $visibleParams] = corebb_private_sql_visible_board_clause('f', 'b', (int)($viewer['id'] ?? 0), (int)($viewer['accesslevel'] ?? 0), ensureSchema: false);
     return (int)db_value("SELECT COUNT(*) FROM mod_requests mr JOIN forums f ON f.id = mr.boardid LEFT JOIN boards b ON b.id = f.categoryid WHERE mr.status = 'new' AND " . $visibleSql, $visibleParams, 0);
 }
 
 /**
  * Usage: Write an audit entry for this admin workflow.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param string $action Human-readable action message.
@@ -342,17 +297,11 @@ function corebb_mod_report_decision(array $viewer,array $report,string $action,s
 }
 
 /**
- * Usage: Build and process the report post admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param array $viewer Current admin user row.
- * @param array $get Query parameters from admin.php.
- * @param array $post Posted form data from admin.php.
- * @return array Data prepared for the admin template or caller.
+ * Accept a report for a post the member can view. A failed save leaves the form available for retry.
+ * Referenced by: controllers/support.php and views/pages/report_post.twig.
  */
 function corebb_report_post_model(array $viewer, array $get, array $post): array
 {
-    corebb_mod_requests_ensure_schema();
     $postId = (int)($get['post'] ?? $get['id'] ?? $post['postid'] ?? 0);
     $message = [];
     $errors = [];
@@ -373,14 +322,17 @@ function corebb_report_post_model(array $viewer, array $get, array $post): array
     if ($reporterId <= 0) {
         return ['missing' => true, 'message' => 'You must be logged in to contact the moderators.'];
     }
+    if (!corebb_mod_requests_ensure_schema()) {
+        return ['missing' => true, 'message' => 'Post reporting is temporarily unavailable. Please try again later.'];
+    }
 
+    $reasons = ['TOS_Violation', 'Language', 'Spamming', 'Trolling', 'Harassment', 'Personal_Attack', 'Other'];
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!corebb_mod_request_check_token($post)) {
             $errors[] = 'Invalid request token. Please try again.';
         } else {
             $reason = trim((string)($post['reason_type'] ?? 'TOS_Violation'));
-            $allowed = ['TOS_Violation', 'Language', 'Spamming', 'Trolling', 'Harassment', 'Personal_Attack', 'Other'];
-            if (!in_array($reason, $allowed, true)) {
+            if (!in_array($reason, $reasons, true)) {
                 $reason = 'Other';
             }
             $severity = max(1, min(5, (int)($post['severity'] ?? 1)));
@@ -409,12 +361,16 @@ function corebb_report_post_model(array $viewer, array $get, array $post): array
                 $boardId = (int)($postRow['boardid'] ?? 0);
                 $reportedUserId = (int)($postRow['posterid'] ?? 0);
                 $url = corebb_mod_request_thread_url($topicId, $boardId, $postId);
-                db_run(
+                $saved = db_run(
                     'INSERT INTO mod_requests (postid, topicid, boardid, reporterid, reported_userid, reason_type, comments, severity, url, status, created_at, created_ip)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$postId, $topicId, $boardId, $reporterId, $reportedUserId, $reason, $comments, $severity, $url, 'new', date('Y-m-d H:i:s'), corebb_mod_current_ip()]
+                    [$postId, $topicId, $boardId, $reporterId, $reportedUserId, $reason, $comments, $severity, $url, 'new', date('Y-m-d H:i:s'), corebb_security_client_ip()]
                 );
-                $message[] = 'Your moderator request has been submitted.';
+                if ($saved) {
+                    $message[] = 'Your moderator request has been submitted.';
+                } else {
+                    $errors[] = 'Your report could not be saved. Please try again.';
+                }
             }
         }
     }
@@ -430,6 +386,8 @@ function corebb_report_post_model(array $viewer, array $get, array $post): array
         'errors' => $errors,
         'token' => corebb_mod_request_token(),
         'report_url' => $reportUrl,
+        'reasons' => $reasons,
+        'input' => ['reason' => $reason ?? 'TOS_Violation', 'severity' => $severity ?? 1, 'comments' => $comments ?? ''],
         'thread_url' => $threadUrl,
         'post' => [
             'id' => $postId,
@@ -448,18 +406,14 @@ function corebb_report_post_model(array $viewer, array $get, array $post): array
 }
 
 /**
- * Usage: Build and process the mod requests admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param array $viewer Current admin user row.
- * @param array $get Query parameters from admin.php.
- * @param array $post Posted form data from admin.php.
- * @return array Data prepared for the admin template or caller.
+ * List open or handled reports within the boards this staff member can view.
  */
 function corebb_admin_mod_requests_model(array $viewer, array $get, array $post): array
 {
     if (!corebb_admin_viewer_id($viewer) || !corebb_admin_can_access_tool($viewer,'mod_requests')) { return ['errors'=>['You do not have access to Mod Post Requests.']]; }
-    corebb_mod_requests_ensure_schema();
+    if (!corebb_mod_requests_ensure_schema()) {
+        return ['errors' => ['Could not load the report queue.']];
+    }
     $messages = [];
     $errors = [];
     $filterContext = corebb_admin_board_filter_context($viewer, array_merge($post, $get));
@@ -593,20 +547,16 @@ function corebb_admin_mod_requests_model(array $viewer, array $get, array $post)
 }
 
 /**
- * Usage: Build and process the moderate message admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param array $viewer Current admin user row.
- * @param array $get Query parameters from admin.php.
- * @param array $post Posted form data from admin.php.
- * @return array Data prepared for the admin template or caller.
+ * Review a post or report and apply only decisions allowed for this viewer and the current message state.
  */
 function corebb_admin_moderate_message_model(array $viewer,array $get,array $post): array
 {
     if (!corebb_admin_viewer_id($viewer) || !corebb_admin_can_access_tool($viewer,'mod_requests')) {
         return ['missing'=>true,'errors'=>['You do not have access to Mod Post Requests.']];
     }
-    corebb_mod_requests_ensure_schema();
+    if (!corebb_mod_requests_ensure_schema()) {
+        return ['missing' => true, 'errors' => ['Could not load the report.']];
+    }
     $id=(int)($get['req'] ?? $post['request_id'] ?? 0);
     $postId=(int)($get['mes'] ?? $get['post'] ?? $post['postid'] ?? 0);
     $params=array_intersect_key($get,array_flip(['boardid','severity','url','old','page']));

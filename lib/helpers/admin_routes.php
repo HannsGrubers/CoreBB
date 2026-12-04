@@ -338,6 +338,19 @@ function corebb_admin_route_model(array $route, array $viewer): array
         return corebb_admin_dashboard_model($viewer);
     }
 
+    // Serialize structural form submissions, including checking children before a destructive move.
+    $structural = in_array($route['act'] ?? '', ['manageboards','movebrd','movecat','add_category','delete_category','manageboards_cat','addboard','modifyboard'], true);
+    if ($structural && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && corebb_db_connection()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+        $key = 'corebb-boards-' . sha1((string)db_value('SELECT DATABASE()'));
+        if ((int)db_value('SELECT GET_LOCK(?,10)',[$key]) !== 1) { return ['messages'=>['The directory is being edited. Please try again.']]; }
+        try {
+            corebb_tree_reset();
+            return $handler($viewer);
+        } finally {
+            db_value('SELECT RELEASE_LOCK(?)',[$key]);
+            corebb_tree_reset();
+        }
+    }
     $model = $handler($viewer);
     return is_array($model) ? $model : [];
 }

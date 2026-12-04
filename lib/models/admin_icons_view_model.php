@@ -31,7 +31,6 @@ const COREBB_ADMIN_ICONS_PER_PAGE = 24;
 
 /**
  * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return void No return value.
  */
@@ -44,7 +43,6 @@ function corebb_admin_icons_ensure_schema(): void
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -55,7 +53,6 @@ function corebb_admin_icons_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -67,7 +64,6 @@ function corebb_admin_icons_token_ok(array $post): bool
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param array $allowed Allowed values for this filter.
@@ -81,7 +77,6 @@ function corebb_admin_icons_clean_filter(string $value, array $allowed, string $
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param int $maxBytes Maximum bytes to keep.
@@ -100,7 +95,6 @@ function corebb_admin_icons_limit_text(string $value, int $maxBytes): string
 
 /**
  * Usage: Normalize icon-manager list filters.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $get Query parameters from admin.php.
  * @return array Data prepared for the admin template or caller.
@@ -117,7 +111,6 @@ function corebb_admin_icons_filters(array $get): array
 
 /**
  * Usage: Build an admin URL or query string.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param ?int $page Current page number.
@@ -142,7 +135,6 @@ function corebb_admin_icons_filter_query(array $filters, ?int $page = null): str
 
 /**
  * Usage: Build the SQL fragment for an admin query.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param array $params SQL parameter list, appended by reference when needed.
@@ -197,7 +189,6 @@ function corebb_admin_icons_where(array $filters, array &$params): string
 
 /**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @return int Numeric result for the caller.
@@ -212,7 +203,6 @@ function corebb_admin_icons_count(array $filters): int
 
 /**
  * Usage: Fetch records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param int $page Current page number.
@@ -294,7 +284,6 @@ function corebb_admin_icons_list(array $filters, int $page, int $perPage): array
 
 /**
  * Usage: Count icon-manager review buckets.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -334,7 +323,6 @@ function corebb_admin_icons_stats(): array
 
 /**
  * Usage: Fetch one managed icon row.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $iconId Icon id.
  * @return ?array Data row when found, otherwise null.
@@ -351,7 +339,6 @@ function corebb_admin_icons_icon(int $iconId): ?array
 
 /**
  * Usage: Write an audit entry for this admin workflow.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param string $message User-facing or log message.
@@ -366,7 +353,6 @@ function corebb_admin_icons_log(array $viewer, string $message): void
 
 /**
  * Usage: Resolve an icon file path while staying inside allowed image folders.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $publicPath Public asset path.
  * @return ?string Function result.
@@ -389,7 +375,6 @@ function corebb_admin_icons_safe_file_path(string $publicPath): ?string
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $iconId Icon id.
  * @param array $viewer Current admin user row.
@@ -425,7 +410,6 @@ function corebb_admin_icons_delete_icon(int $iconId, array $viewer, bool $unused
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @return array Data prepared for the admin template or caller.
@@ -455,7 +439,6 @@ function corebb_admin_icons_bulk_delete_unused(array $viewer): array
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $iconId Icon id.
  * @param bool $approved Approved state.
@@ -485,7 +468,6 @@ function corebb_admin_icons_set_approved(int $iconId, bool $approved, array $vie
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $iconId Icon id.
  * @param bool $shared Shared state.
@@ -509,7 +491,6 @@ function corebb_admin_icons_set_shared(int $iconId, bool $shared, array $viewer)
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $files Uploaded files array from admin.php.
@@ -580,7 +561,6 @@ function corebb_admin_icons_upload_shared(array $viewer, array $files, array $po
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $post Posted form data from admin.php.
@@ -618,7 +598,6 @@ function corebb_admin_icons_handle_post(array $viewer, array $post, array $files
 
 /**
  * Usage: Build and process the icons admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.

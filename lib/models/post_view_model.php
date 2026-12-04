@@ -30,15 +30,6 @@ require_once __DIR__ . '/../helpers/post_image_upload_helpers.php';
 require_once __DIR__ . '/../helpers/forum_statistics_helpers.php';
 
 /**
- * Usage: Thin wrapper around db_one() for post-flow reads.
- * Referenced by: local fetch helpers in this file.
- */
-function corebb_post_fetch_one(string $sql, array $params = []): array|false
-{
-    return db_one($sql, $params);
-}
-
-/**
  * Usage: Trim post inputs to byte limits before writing old varchar/text columns.
  * Referenced by: subject/body preparation and draft cookie handling.
  */
@@ -76,7 +67,7 @@ function corebb_post_fetch_topic(int $topicId): array|false
         return false;
     }
 
-    return corebb_post_fetch_one(
+    return db_one(
         'SELECT id, boardid, title, body, posterid, lastpost, time, now, sticky, postcount, replycount, locked FROM topics WHERE id = ? AND is_deleted = 0 LIMIT 1',
         [$topicId]
     );
@@ -92,7 +83,7 @@ function corebb_post_fetch_first_post(int $topicId): array|false
         return false;
     }
 
-    return corebb_post_fetch_one(
+    return db_one(
         'SELECT id, posterid, title, body, author, threadid, boardid, ptd, posttime, posttimeraw, postip FROM posts WHERE threadid = ? AND is_deleted = 0 ORDER BY id ASC LIMIT 1',
         [$topicId]
     );
@@ -109,7 +100,7 @@ function corebb_post_username(int $userId, string $fallback = 'Unknown'): string
         return $fallback !== '' ? $fallback : 'Unknown';
     }
 
-    $row = corebb_post_fetch_one('SELECT username FROM users WHERE id = ? LIMIT 1', [$userId]);
+    $row = db_one('SELECT username FROM users WHERE id = ? LIMIT 1', [$userId]);
     $username = trim((string)($row['username'] ?? ''));
     if ($username !== '') {
         return $username;
@@ -476,7 +467,7 @@ function corebb_post_process_reply(array $post, array $user): array
     $uploadedImagePath = (string)($prepared['uploaded_path'] ?? '');
     $now = corebb_post_now_values();
     $author = (string)($user['username'] ?? $user['displayname'] ?? '');
-    $ip = corebb_mod_current_ip();
+    $ip = corebb_security_client_ip();
 
     if (!db_begin()) {
         corebb_post_cleanup_uploaded_image($uploadedImagePath);
@@ -599,7 +590,7 @@ function corebb_post_process_new_topic(array $post, array $user): array
     $now = corebb_post_now_values();
     $sticky = (isset($post['issticky']) && (int)($user['accesslevel'] ?? 0) >= 4) ? 1 : 0;
     $author = (string)($user['username'] ?? $user['displayname'] ?? '');
-    $ip = corebb_mod_current_ip();
+    $ip = corebb_security_client_ip();
 
     if (!db_begin()) {
         corebb_post_cleanup_uploaded_image($uploadedImagePath);
@@ -814,7 +805,7 @@ function corebb_post_make_quote_markup(int $topicId, int $quotePostId, array $qu
         return '';
     }
 
-    $quotePost = corebb_post_fetch_one(
+    $quotePost = db_one(
         'SELECT p.id, p.posterid, p.title, p.body, p.author, p.threadid, p.boardid, u.username AS quote_username FROM posts p LEFT JOIN users u ON u.id = p.posterid WHERE p.id = ? AND p.threadid = ? AND p.is_deleted = 0 LIMIT 1',
         [$quotePostId, $topicId]
     );

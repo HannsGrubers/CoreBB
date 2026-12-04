@@ -473,3 +473,7 @@ textarea {
     }
 
 }
+
+.subcategories { margin-inline-start: .4rem; padding-inline-start: .7rem; border-inline-start: 1px solid currentColor; }
+.subcategories .section-title { font-size: 1rem; }
+.subcategories .subcategories .subcategories .subcategories { margin-inline-start: 0; padding-inline-start: .2rem; }

@@ -206,7 +206,17 @@ function corebb_layout_breadcrumbs(array $vars, string $boardName): array
                 $category = db_one('SELECT id, name FROM boards WHERE id = ? LIMIT 1', [(int)($board['categoryid'] ?? 0)]);
                 $QueryCount++;
                 if ($category) {
+                    $tree = corebb_tree_graph();
+                    foreach (array_reverse(array_slice($tree['categories'][(int)$category['id']]['chain'] ?? [],1)) as $ancestor) {
+                        $crumbs[] = ['label'=>$tree['boards'][$ancestor]['name'],'url'=>corebb_public_join_base_path('/?b='.$ancestor),'current'=>false];
+                    }
                     $crumbs[] = ['label' => (string)$category['name'], 'url' => corebb_public_join_base_path('/?b=' . (int)$category['id']), 'current' => false];
+                    if ($tree) {
+                        foreach (array_reverse(array_slice(corebb_tree_chain($tree['forums'],$boardId) ?? [],1)) as $ancestor) {
+                            $name = $tree['forums'][$ancestor]['name'];
+                            $crumbs[] = ['label'=>$name,'url'=>corebb_board_url($ancestor,1,$name),'current'=>false];
+                        }
+                    }
                 }
                 if ($isBoardRoute) {
                     $tail = (string)($board['name'] ?? 'Board');

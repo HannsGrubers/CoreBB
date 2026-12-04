@@ -23,7 +23,6 @@ require_once __DIR__ . '/usercp_settings_view_model.php';
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -34,7 +33,6 @@ function corebb_admin_edit_profile_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -46,7 +44,6 @@ function corebb_admin_edit_profile_token_ok(array $post): bool
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param int $maxBytes Maximum bytes to keep.
@@ -65,7 +62,6 @@ function corebb_admin_edit_profile_limit_text(string $value, int $maxBytes): str
 
 /**
  * Usage: Return the reason a profile target cannot be edited.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param ?array $target Target user row.

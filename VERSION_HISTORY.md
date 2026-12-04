@@ -1,5 +1,31 @@
 # CoreBB Version History
 
+## CoreBB 1.1.12-rc.15
+
+Date: 2026-12-03
+Type: Release candidate
+Update package base: 1.1.12-rc.14
+
+- Choose **Never** under **Prompt for password** to stay signed in on this browser. CoreBB renews the persistent cookie on return visits. Logging out or resetting the password still revokes the login token.
+
+## CoreBB 1.1.12-rc.14
+
+Date: 2026-12-03
+Type: Release candidate
+Update package base: 1.1.12-rc.13
+
+The update adds optional parent IDs to categories and boards. Existing entries keep their positions and URLs and stay at their current level until an administrator moves them.
+
+- Subcategories appear inside their parent in the public directory and mobile view. VN EOL keeps the statistics in aligned columns, and Signal keeps matching boards inside their branches when filtering.
+
+- Manage Boards supports subcategories and sub-boards. Choose a parent when creating or editing an entry. Moving a board carries its sub-boards, and the arrows order siblings. Private access and Secure Archive restrictions apply throughout the branch.
+
+- Internal forum code now calls the shared database, mail, and request helpers directly. Custom PHP code using the retired `db_scalar($query, $default, $params, $link)` alias can use `db_value($query, $params, $default, $link)` instead. To retain the old one-argument fallback, use `db_value($query, [], false)`.
+
+- A post report now shows confirmation only after it is saved. If saving fails, the member can retry with the same reason, severity and comments. The admin sidebar counts visible reports without running report-table setup.
+
+- The standalone recovery upgrader checks the staged package against the preview and shows completion on a fresh page. Recovery distinguishes a running updater from an interrupted attempt and can keep the forum offline while staff retry the upgrade.
+
 ## CoreBB 1.1.12-rc.13
 
 Date: 2026-11-21

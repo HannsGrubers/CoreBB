@@ -135,6 +135,7 @@ function corebb_board_fetch_model(int $boardId, int $page): array
     return [
         'missing' => false,
         'boardId' => $boardId,
+        'subBoards' => corebb_tree_children($boardId,corebb_private_current_user_id(),corebb_private_current_access_level()),
         'board' => $board,
         'kb' => corebb_kb_board($board),
         'boardName' => (string)($board['name'] ?? 'Board'),

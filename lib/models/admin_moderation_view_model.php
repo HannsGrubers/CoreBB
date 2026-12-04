@@ -28,7 +28,6 @@ const COREBB_ADMIN_MOD_USER_RESULTS_LIMIT = 50;
 
 /**
  * Usage: Check whether a moderation table exists.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @return bool True when the check passes or mutation succeeds.
@@ -40,7 +39,6 @@ function corebb_admin_mod_table_exists(string $table): bool
 
 /**
  * Usage: Check whether a moderation column exists.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @param string $column Database column name.
@@ -54,7 +52,6 @@ function corebb_admin_mod_column_exists(string $table, string $column): bool
 
 /**
  * Usage: Quote and validate an identifier for moderation SQL.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $identifier User, table, or column identifier.
  * @return string Normalized or display-ready string.
@@ -69,7 +66,6 @@ function corebb_admin_mod_identifier(string $identifier): string
 
 /**
  * Usage: Add a moderation support column when it is missing.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @param string $column Database column name.
@@ -88,7 +84,6 @@ function corebb_admin_mod_add_column(string $table, string $column, string $defi
 
 /**
  * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return void No return value.
  */
@@ -122,7 +117,6 @@ function corebb_admin_mod_ensure_schema(): void
 
 /**
  * Usage: Return the current timestamp for moderation records.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -132,20 +126,7 @@ function corebb_admin_mod_now(): string
 }
 
 /**
- * Usage: Read the current client IP for moderation records.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @return string Normalized or display-ready string.
- */
-function corebb_admin_mod_current_ip(): string
-{
-    $ip = corebb_security_client_ip();
-    return substr($ip, 0, 255);
-}
-
-/**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param int $maxBytes Maximum bytes to keep.
@@ -164,7 +145,6 @@ function corebb_admin_mod_limit_text(string $value, int $maxBytes): string
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -175,7 +155,6 @@ function corebb_admin_mod_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -187,7 +166,6 @@ function corebb_admin_mod_token_ok(array $post): bool
 
 /**
  * Usage: Convert a user status value into moderation display text.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param mixed $status Request/report status.
  * @return string Normalized or display-ready string.
@@ -199,7 +177,6 @@ function corebb_admin_mod_status_text($status): string
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -221,7 +198,6 @@ function corebb_admin_mod_format_vn_date(string $value): string
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -243,7 +219,6 @@ function corebb_admin_mod_format_full_date(string $value): string
 
 /**
  * Usage: Resolve an IP address for moderation review.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $ip IP address.
  * @return string Normalized or display-ready string.
@@ -265,7 +240,6 @@ function corebb_admin_mod_reverse_host(string $ip): string
 
 /**
  * Usage: Convert a stored boolean flag into moderation display text.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param mixed $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -278,7 +252,6 @@ function corebb_admin_mod_bool_text($value): string
 
 /**
  * Usage: Build an admin URL or query string.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return string Normalized or display-ready string.
@@ -293,7 +266,6 @@ function corebb_admin_mod_public_profile_url(int $userId): string
 
 /**
  * Usage: Build a compact display summary for Twig.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return array Data prepared for the admin template or caller.
@@ -328,7 +300,6 @@ function corebb_admin_mod_user_summary(array $user): array
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return ?array Data row when found, otherwise null.
@@ -345,7 +316,6 @@ function corebb_admin_mod_fetch_user(int $userId): ?array
 
 /**
  * Usage: Search users for ban/unban moderation forms.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $query Search query text.
  * @param string $filter Search filter key.
@@ -444,7 +414,6 @@ function corebb_admin_mod_banned_accounts(string $member, string $address, int $
 
 /**
  * Usage: Check whether this admin action is allowed.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $target Target user row.
@@ -472,7 +441,6 @@ function corebb_admin_mod_can_touch_user(array $viewer, array $target, string $v
 
 /**
  * Usage: Write an audit entry for this admin workflow.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param string $action Human-readable action message.
@@ -487,7 +455,6 @@ function corebb_admin_mod_log(array $viewer, string $action): void
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param int $userId User id.
@@ -549,7 +516,6 @@ function corebb_admin_mod_lift_locked_ban(array $actor,?array $target,?string $r
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param int $userId User id.
@@ -583,7 +549,6 @@ function corebb_admin_mod_unban_user(array $viewer, int $userId, string $note = 
 
 /**
  * Usage: Fetch records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $alias SQL table alias.
  * @return string Normalized or display-ready string.
@@ -599,7 +564,6 @@ function corebb_admin_mod_request_select_list(string $alias = 'r'): string
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $requestId Moderation request id.
  * @return ?array Data row when found, otherwise null.
@@ -616,7 +580,6 @@ function corebb_admin_mod_fetch_request(int $requestId): ?array
 
 /**
  * Usage: Build a compact display summary for Twig.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $row Database row being normalized for display.
  * @return array Data prepared for the admin template or caller.
@@ -672,7 +635,6 @@ function corebb_admin_mod_request_summary(array $row): array
 
 /**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -695,7 +657,6 @@ function corebb_admin_mod_request_counts(): array
 
 /**
  * Usage: Fetch a paged list of unban requests.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $status Request/report status.
  * @param int $page Current page number.
@@ -737,7 +698,6 @@ function corebb_admin_mod_list_requests(string $status, int $page): array
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param int $requestId Moderation request id.
@@ -914,7 +874,6 @@ function corebb_admin_unban_workspace(array $model, array $viewer, array $reques
 
 /**
  * Usage: Build and process the moderation admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

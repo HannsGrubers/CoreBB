@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+require_once __DIR__ . '/board_hierarchy.php';
 
 // Apply topic fields first so a board can only be enabled once its article fields exist.
 function corebb_kb_prepare_schema(): bool
@@ -102,6 +103,7 @@ function corebb_kb_index(array $board, int $page, string $query, string $categor
     $filters = http_build_query(array_filter(['q' => $query, 'category' => $category], static fn($v) => $v !== ''));
     return [
         'boardName' => $board['name'], 'boardDescription' => $board['description'], 'boardUrl' => $url,
+        'subBoards' => corebb_tree_children($boardId,(int)($GLOBALS['userlogindata_a']['id'] ?? 0),(int)($GLOBALS['userlogindata_a']['accesslevel'] ?? 0)),
         'articles' => $articles, 'categories' => $categories, 'query' => $query, 'category' => $category,
         'count' => $count, 'pagination' => corebb_pagination_model($pattern . ($filters === '' ? '' : '?' . $filters), $page, $pages),
         'newTopicUrl' => corebb_new_topic_url($boardId),

@@ -1,0 +1,27 @@
+{% if category_parent %}
+<label for="tree-parent">Parent category</label>
+<select id="tree-parent" name="parent_id"{% if locked %} disabled{% endif %}>
+    <option value="0">Top level</option>
+    {% for node in model.categories %}
+        {% if node.id != editing and editing not in node.ancestors and (node.can_add_board or node.id == selected) %}
+            <option value="{{ node.id }}"{% if node.id == selected %} selected{% endif %}>{{ node.path_name }}</option>
+        {% endif %}
+    {% endfor %}
+</select>
+{% else %}
+<label for="tree-parent">Place board under</label>
+<select id="tree-parent" name="location"{% if locked %} disabled{% endif %}>
+    {% for cat in model.categories %}
+        <optgroup label="{{ cat.path_name }}">
+            {% if cat.can_add_board or model.location == 'c' ~ cat.id %}
+                <option value="c{{ cat.id }}"{% if model.location == 'c' ~ cat.id %} selected{% endif %}>{{ cat.path_name }} (category)</option>
+            {% endif %}
+            {% for node in cat.boards %}
+                {% if node.id != editing and editing not in node.ancestors and (node.can_manage_access or model.location == 'b' ~ node.id) %}
+                    <option value="b{{ node.id }}"{% if model.location == 'b' ~ node.id %} selected{% endif %}>{{ cat.path_name }} › {{ node.path_name }}</option>
+                {% endif %}
+            {% endfor %}
+        </optgroup>
+    {% endfor %}
+</select>
+{% endif %}

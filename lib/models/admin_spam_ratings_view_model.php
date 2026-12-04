@@ -22,7 +22,6 @@ require_once __DIR__ . '/../helpers/admin_board_filter_helpers.php';
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param mixed $value Raw value to normalize.
  * @param int $default Fallback value.
@@ -41,7 +40,6 @@ function corebb_spam_ratings_limit_int($value, int $default, int $min, int $max)
 
 /**
  * Usage: Return the post timestamp expression used by spam ratings.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -52,7 +50,6 @@ function corebb_spam_ratings_post_time_expr(): string
 
 /**
  * Usage: Return the topic timestamp expression used by spam ratings.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -63,7 +60,6 @@ function corebb_spam_ratings_topic_time_expr(): string
 
 /**
  * Usage: Build the SQL fragment for an admin query.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @param string $alias SQL table alias.
@@ -80,7 +76,6 @@ function corebb_spam_ratings_visible_clause(string $table, string $alias): strin
 
 /**
  * Usage: Estimate account age in days for spam scoring.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return int Numeric result for the caller.
@@ -100,7 +95,6 @@ function corebb_spam_ratings_parse_user_age_days(array $user): int
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $text Raw text.
  * @return string Normalized or display-ready string.
@@ -114,7 +108,6 @@ function corebb_spam_ratings_clean_text(string $text): string
 
 /**
  * Usage: Prepare post text for safe spam-rating snippets.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $text Raw text.
  * @return string Normalized or display-ready string.
@@ -126,7 +119,6 @@ function corebb_spam_ratings_safe_bbcode_text(string $text): string
 
 /**
  * Usage: Render a username sample with optional style highlighting.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @param string $overrideHl Optional highlight color override.
@@ -159,7 +151,6 @@ function corebb_spam_ratings_username_bbcode(array $user, string $overrideHl = '
 
 /**
  * Usage: Sort statistics rows by one metric descending.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $rows Weighted row list.
  * @param string $key Request or filter key.
@@ -176,7 +167,6 @@ function corebb_spam_ratings_sort_desc(array $rows, string $key): array
 
 /**
  * Usage: Pick the top user row for one spam-rating metric.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $stats Calculated statistics rows.
  * @param string $key Request or filter key.
@@ -194,7 +184,6 @@ function corebb_spam_ratings_top_user(array $stats, string $key): ?array
 
 /**
  * Usage: Build rank lookups for spam-rating metrics.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $stats Calculated statistics rows.
  * @return array Data prepared for the admin template or caller.
@@ -212,7 +201,6 @@ function corebb_spam_ratings_rank_map(array $stats): array
 
 /**
  * Usage: Choose a poll-bar color for spam-ratings output.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $index Zero-based index.
  * @return string Normalized or display-ready string.
@@ -236,7 +224,6 @@ function corebb_spam_ratings_poll_color(int $index): string
 
 /**
  * Usage: Render a compact percentage bar for spam-ratings output.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $votes Vote count.
  * @param int $totalVotes Total vote count.
@@ -257,7 +244,6 @@ function corebb_spam_ratings_bar(int $votes, int $totalVotes, string $color, int
 
 /**
  * Usage: Build the optional SELECT fragment for user style columns.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $alias SQL table alias.
  * @return string Normalized or display-ready string.
@@ -276,7 +262,6 @@ function corebb_spam_ratings_user_style_select(string $alias = 'u'): string
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $boardId Board id.
  * @param int $startUnix Start timestamp.
@@ -316,7 +301,6 @@ function corebb_spam_ratings_fetch_posts(int $boardId, int $startUnix, int $endU
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $boardId Board id.
  * @param int $startUnix Start timestamp.
@@ -339,7 +323,6 @@ function corebb_spam_ratings_fetch_topics(int $boardId, int $startUnix, int $end
 
 /**
  * Usage: Fetch poll summaries for spam-ratings topic rows.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $topicIds Topic id list.
  * @return array Data prepared for the admin template or caller.
@@ -407,7 +390,6 @@ function corebb_spam_ratings_poll_lines(array $topicIds): array
 
 /**
  * Usage: Generate the spam-ratings report for a board and time period.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $board Board selected from the viewer's visible board list.
  * @param int $periodDays Analysis period in days.
@@ -633,7 +615,6 @@ function corebb_spam_ratings_generate(array $board, int $periodDays): array
 
 /**
  * Usage: Build and process the spam ratings admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

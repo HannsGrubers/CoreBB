@@ -38,61 +38,36 @@ function convert_to_timestamp_raw($timestamp)
 }
 
 /**
- * Usage: Convert a VN-style display date back to a database datetime string.
- * Referenced by: archive importers and legacy edit paths.
- *
- * @param mixed $vndate VN-style date such as "6/5 1:25pm" or "1:25pm".
- * @return string Datetime string in YYYY-MM-DD HH:MM:00 form.
+ * Parse a VN display date. Time alone means today; month/day alone uses this year.
+ * Two-digit archive years are in the 2000s. Return an empty string for unknown dates.
  */
 function convert_to_timestamp($vndate)
 {
-    // Set to the hour difference from PST when importing timestamps from another server timezone.
-    $timeZone = "0";
-
-    $datearr = preg_split("/[\s\/:\s]+/", $vndate);
-
-    if (count($datearr) == 2) {
-        $datearr[4] = $datearr[1];
-        $datearr[3] = $datearr[0];
-        $datearr[2] = date("y", time() - ($timeZone * 3600));
-        $datearr[1] = date("d", time() - ($timeZone * 3600));
-        $datearr[0] = date("n", time() - ($timeZone * 3600));
-    } elseif (count($datearr) == 4) {
-        $datearr[4] = $datearr[3];
-        $datearr[3] = $datearr[2];
-        $datearr[2] = date("y", time() - ($timeZone * 3600));
-        $datearr[1] = $datearr[1];
-        $datearr[0] = $datearr[0];
+    $pattern = '~^(?:(?<month>[0-9]{1,2})/(?<day>[0-9]{1,2})(?:/(?<year>[0-9]{2}|[0-9]{4}))?\s+)?'
+        . '(?<hour>[0-9]{1,2}):(?<minute>[0-5][0-9])\s*(?<period>am|pm)?$~iD';
+    if (!is_string($vndate) || !preg_match($pattern, trim($vndate), $parts, PREG_UNMATCHED_AS_NULL)) {
+        return '';
     }
 
-    for ($d = 0; $d < count($datearr); $d++) {
-        if (substr($datearr[$d], strlen($datearr[$d]) - 1, 1) == "m" && strlen($datearr[$d]) != 2) {
-            $datearr[$d + 1] = substr($datearr[$d], strlen($datearr[$d]) - 2, 2);
-            $datearr[$d] = substr($datearr[$d], 0, strlen($datearr[$d]) - 2);
+    $today = new DateTimeImmutable('today');
+    $year = $parts['year'] ?? $today->format('Y');
+    $year = strlen($year) === 2 ? 2000 + (int)$year : (int)$year;
+    $month = (int)($parts['month'] ?? $today->format('n'));
+    $day = (int)($parts['day'] ?? $today->format('j'));
+    if (!checkdate($month, $day, $year)) {
+        return '';
+    }
+
+    $hour = (int)$parts['hour'];
+    if ($parts['period'] !== null) {
+        if ($hour < 1 || $hour > 12) {
+            return '';
         }
+        $hour = $hour % 12 + (strtolower($parts['period']) === 'pm' ? 12 : 0);
+    } elseif ($hour > 23) {
+        return '';
     }
-
-    if ($datearr[5] == "pm") {
-        if ($datearr[3] != 12) {
-            $datearr[3] = $datearr[3] + 12;
-        }
-    } else {
-        if ($datearr[3] == 12) {
-            $datearr[3] = 0;
-        }
-    }
-
-    if ($datearr[0] < 10) {
-        $datearr[0] = "0" . $datearr[0];
-    }
-    if ($datearr[1] < 10) {
-        $datearr[1] = "0" . $datearr[1];
-    }
-    if ($datearr[3] < 10) {
-        $datearr[3] = "0" . $datearr[3];
-    }
-
-    return "20" . $datearr[2] . "-" . $datearr[0] . "-" . $datearr[1] . " " . $datearr[3] . ":" . $datearr[4] . ":00";
+    return sprintf('%04d-%02d-%02d %02d:%s:00', $year, $month, $day, $hour, $parts['minute']);
 }
 
 /**

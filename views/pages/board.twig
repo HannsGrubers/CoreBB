@@ -7,6 +7,7 @@
     {% set isLoggedIn = model.isLoggedIn|default(false) %}
     {% set moderation = model.moderation|default({visible: false}) %}
     {% block board_header %}{% endblock %}
+    {% include 'partials/sub_boards.twig' %}
     <table class="wb-cellspace-1 wb-cellpad-3 wb-table" style="width: 100%;">
         <tr>
             <td class="MainMenuRow">

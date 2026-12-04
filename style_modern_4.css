@@ -1126,3 +1126,13 @@ body.wb-vn-eol .wb-stage-banner {
         box-shadow: none;
     }
 }
+
+body.wb-vn-eol .wb-category-forest { --branch-rule: var(--corebb-accent-teal); }
+body.wb-vn-eol .wb-category-children { margin-block: .25rem .6rem; }
+body.wb-vn-eol .wb-subcategory-heading { border-radius: .3rem; padding: 0; }
+body.wb-vn-eol .wb-subcategory-heading a:any-link { padding-block: .35rem; }
+body.wb-vn-eol .wb-subcategory-toggle {
+    display: inline-block; width: .46rem; height: .46rem; margin: 0 .7rem .12rem .16rem;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; font-size: 0; transform: rotate(-45deg);
+}
+body.wb-vn-eol .wb-subcategory-heading a[aria-expanded="true"] .wb-subcategory-toggle { transform: rotate(45deg); }

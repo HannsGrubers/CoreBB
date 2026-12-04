@@ -1,14 +1,16 @@
-<section class="signal-branch" id="signal-category-{{ anchor }}">
+<section class="signal-branch" id="signal-category-{{ anchor }}" aria-label="{{ category.title }}" data-ancestors="{{ category.ancestors|default([])|join(' ') }}">
     <header class="signal-branch-heading">
         <h2>{{ category.title|default(category.name|default('Board category')) }}</h2>
-        {% if category.collapse_url %}<a href="{{ url(category.collapse_url) }}" aria-label="Collapse {{ category.title }}">Collapse</a>{% endif %}
+        {% if closed %}<a href="{{ url(category.expand_url) }}" aria-label="Expand {{ category.title }}" aria-expanded="false">Expand</a>
+        {% elseif category.collapse_url %}<a href="{{ url(category.collapse_url) }}" aria-label="Collapse {{ category.title }}" aria-expanded="true">Collapse</a>{% endif %}
     </header>
+    {% if not closed %}
     {% if forums %}
         <ul class="signal-boards">
             {% for forum in forums %}
                 <li class="signal-board{% if forum.has_new_posts %} has-new-posts{% endif %}">
-                    <div class="signal-board-copy">
-                        <h3><a href="{{ url(forum.board_url) }}">{{ forum.title }}</a></h3>
+                    <div class="signal-board-copy"{% if forum.depth %} style="padding-inline-start:{{ min(forum.depth,5) }}em"{% endif %}>
+                        <h3><a href="{{ url(forum.board_url) }}">{% if forum.depth %}↳ {% endif %}{{ forum.title }}</a></h3>
                         {% if forum.description %}<p>{{ forum.description }}</p>{% endif %}
                         {% if forum.secure_archive %}<small>Secure Archive</small>{% endif %}
                     </div>
@@ -23,10 +25,22 @@
                 </li>
             {% endfor %}
         </ul>
-    {% else %}<p class="signal-index-note">No boards are available in this category.</p>{% endif %}
+    {% elseif not category.has_subcategories %}<p class="signal-index-note">No boards are available in this category.</p>{% endif %}
     {% if hiddenCount|default(0) > 0 and not showEmpty %}
         <p class="signal-index-note">{{ hiddenCount }} empty Secure Archive board{{ hiddenCount == 1 ? '' : 's' }} hidden. <a href="{{ url(category.show_empty_url) }}">Show empty boards</a></p>
     {% elseif emptyCount|default(0) > 0 and showEmpty %}
         <p class="signal-index-note">Empty Secure Archive boards are visible. <a href="{{ url(category.hide_empty_url) }}">Hide empty boards</a></p>
+    {% endif %}
+    {% if groups[category.id]|default([]) %}
+        <div class="signal-subcategories">
+            {% for child in groups[category.id] %}
+                {% include 'partials/index_branch.twig' with {
+                    category:child.category, anchor:child.category.id, forums:child.forums,
+                    hiddenCount:child.hiddenEmptyArchiveBoardCount, emptyCount:child.emptySecureArchiveBoardCount,
+                    showEmpty:showEmpty, closed:child.closed, groups:groups
+                } only %}
+            {% endfor %}
+        </div>
+    {% endif %}
     {% endif %}
 </section>

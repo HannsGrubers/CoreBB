@@ -101,7 +101,7 @@ function corebb_contact_mods_public_model(array $viewer, array $get, array $post
         if (!$dupeRow && !$errors) {
             $ok = db_run(
                 'INSERT INTO contact_mod_requests (userid, subject, message, status, created_at, created_ip) VALUES (?, ?, ?, ?, ?, ?)',
-                [$viewerId, $subject, $message, 'new', date('Y-m-d H:i:s'), corebb_mod_current_ip()]
+                [$viewerId, $subject, $message, 'new', date('Y-m-d H:i:s'), corebb_security_client_ip()]
             );
             if ($ok) {
                 $messages[] = 'Your Contact Mods request has been submitted. A moderator response will arrive by private message.';

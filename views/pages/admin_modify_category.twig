@@ -1,6 +1,6 @@
 {% include 'partials/admin_messages.twig' with {messages: model.messages|default([])} only %}
 {% set category = model.category|default(null) %}
-{% set secureLocked = category and category.secure_archive|default(0) and not model.can_manage_secure_archive|default(false) %}
+{% set secureLocked = category and category.effective_secure_archive|default(0) and not model.can_manage_secure_archive|default(false) %}
 
 <div class="admin-overview admin-settings board-dir-form">
     {% if not category %}
@@ -34,6 +34,7 @@
             <form class="admin-settings-form" name="form1" method="post" action="{{ url('/admin/') }}?act=manageboards_cat&amp;id={{ category.id|default(0) }}">
                 {% include 'partials/csrf_field.twig' %}
                 <div class="corebb-admin-modern-grid">
+                    {% include 'partials/admin_board_parent.twig' with {model:model, category_parent:true, editing:category.id|default(0), selected:category.parent_id|default(model.parent_id|default(0)), locked:secureLocked|default(false)} only %}
                     <label for="corebbCategoryName">Change Category Title</label>
                     <input id="corebbCategoryName" name="newcatname" type="text" size="50" value="{{ category.name|default('') }}"{% if secureLocked %} disabled{% endif %}>
 

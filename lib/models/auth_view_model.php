@@ -46,6 +46,7 @@ function corebb_login_model(array $get = []): array
     return [
         'error' => $error,
         'expiryOptions' => [
+            'never' => 'Never',
             1209600 => 'Once Every 2 Weeks',
             604800  => 'Once Every Week',
             172800  => 'Every 48 Hours',

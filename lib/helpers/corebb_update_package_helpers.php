@@ -713,6 +713,11 @@ function corebb_update_preflight_rows(array $summary): array
     $dbOk = corebb_db_connection() instanceof PDO;
     $rows[] = corebb_update_preflight_row('Database connection', $dbOk, $dbOk ? 'Available' : 'Database connection could not be verified.');
 
+    $root = (string)($summary['extracted_root'] ?? '');
+    $copyRoot = (string)($summary['copy_root'] ?? '');
+    $staged = $root !== '' && $copyRoot !== '' && is_dir($root . DIRECTORY_SEPARATOR . $copyRoot)
+        && is_file($root . DIRECTORY_SEPARATOR . 'manifest.sha256');
+    $rows[] = corebb_update_preflight_row('Staged files', $staged, $staged ? 'Available' : 'Stage the package again in Admin Updates.');
     $tempDir = corebb_update_private_dir('extracted');
     $rows[] = corebb_update_preflight_row('Writable temp directory', is_writable($tempDir), $tempDir);
 
@@ -804,6 +809,29 @@ function corebb_update_lock_path(): string
     return rtrim(corebb_update_private_base_dir(), "\\/") . DIRECTORY_SEPARATOR . 'upgrade.lock';
 }
 
+/** Serialize apply and recovery even when the persistent failure marker is absent. */
+function corebb_update_with_writer(callable $operation): mixed
+{
+    $path = corebb_update_lock_path() . '.guard';
+    $dir = dirname($path);
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        throw new RuntimeException('Cannot create the private updater directory.');
+    }
+    // Keep the guard file. Removing its name could allow two different inodes to be locked.
+    $handle = @fopen($path, 'c+b');
+    if (!$handle) {
+        throw new RuntimeException('Cannot open the private updater guard.');
+    }
+    try {
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            throw new RuntimeException('Another update or recovery action is running. Wait for it to finish.');
+        }
+        return $operation();
+    } finally {
+        fclose($handle);
+    }
+}
+
 function corebb_update_acquire_lock(array $summary): string
 {
     $lockPath = corebb_update_lock_path();
@@ -812,6 +840,8 @@ function corebb_update_acquire_lock(array $summary): string
         throw new RuntimeException('Upgrade lock directory could not be created.');
     }
     $payload = [
+        'instance' => hash('sha256', corebb_update_app_root()),
+        'attempt' => bin2hex(random_bytes(16)),
         'created_at' => date('Y-m-d H:i:s'),
         'installed_version' => (string)($summary['installed_version'] ?? ''),
         'target_version' => (string)($summary['version'] ?? ''),
@@ -902,15 +932,26 @@ function corebb_update_lock_status(): array
         'target_version' => (string)($payload['target_version'] ?? ''),
         'pid' => (string)($payload['pid'] ?? ''),
         'readable' => $raw !== '',
+        'review_token' => hash('sha256', $raw),
+        'other_instance' => isset($payload['instance']) && $payload['instance'] !== hash('sha256', corebb_update_app_root()),
     ];
 }
 
-function corebb_update_clear_upgrade_lock(bool $disableMaintenance = true): void
+function corebb_update_clear_upgrade_lock(bool $disableMaintenance = true, ?string $reviewToken = null): void
 {
-    corebb_update_clear_lock();
-    if ($disableMaintenance) {
-        corebb_update_set_maintenance_mode(false);
-    }
+    corebb_update_with_writer(static function () use ($disableMaintenance, $reviewToken) {
+        $lock = corebb_update_lock_status();
+        if (empty($lock['exists']) || ($reviewToken !== null && !hash_equals($lock['review_token'], $reviewToken))) {
+            throw new RuntimeException('The upgrade lock changed. Reload the page and review the current lock.');
+        }
+        if ($lock['other_instance']) {
+            throw new RuntimeException('This upgrade lock belongs to another forum installation.');
+        }
+        corebb_update_clear_lock();
+        if ($disableMaintenance) {
+            corebb_update_set_maintenance_mode(false);
+        }
+    });
 }
 
 function corebb_update_set_maintenance_mode(bool $enabled): void
@@ -1134,6 +1175,12 @@ function corebb_update_failure_recovery_message(Throwable $e): string
  */
 function corebb_update_apply_package(?array $summary = null): array
 {
+    return corebb_update_with_writer(static fn() => corebb_update_apply_with_lock($summary));
+}
+
+/** Called while holding the writer guard; the marker survives an interrupted apply. */
+function corebb_update_apply_with_lock(?array $summary): array
+{
     $summary = $summary ?? corebb_update_last_package_summary();
     if (!$summary) {
         throw new RuntimeException('Upload and validate an update package before applying an upgrade.');
@@ -1142,6 +1189,8 @@ function corebb_update_apply_package(?array $summary = null): array
     if (!$preview || empty($preview['ok'])) {
         throw new RuntimeException('Preflight checks must pass before applying an upgrade.');
     }
+    // Private staging can be cleaned up between preview and recovery, including migration files.
+    corebb_update_validate_hash_manifest($summary['extracted_root']);
 
     $lockPath = corebb_update_acquire_lock($summary);
     if (($summary['installed_version'] ?? '') !== corebb_update_installed_version()) {

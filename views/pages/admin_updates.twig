@@ -27,9 +27,11 @@
                 <dl class="admin-mail-envelope"><dt>Lock file</dt><dd>{{ model.lock.path }}</dd>
                     {% if model.lock.pid %}<dt>Process ID</dt><dd>{{ model.lock.pid }}</dd>{% endif %}
                 </dl>
-                {% if model.can_manage %}
+                {% if model.lock.other_instance %}<p>Review this lock on the forum installation that created it.</p>
+                {% elseif model.can_manage %}
                     <form class="admin-settings-form" method="post" action="{{ url(page ~ '&section=' ~ model.section) }}">
                         {% include 'partials/csrf_field.twig' %}<input type="hidden" name="action" value="clear_update_lock">
+                        <input type="hidden" name="lock_token" value="{{ model.lock.review_token }}">
                         <label class="admin-auth-option"><input type="checkbox" name="clear_lock_confirmed" value="1" required> I have reviewed the interrupted upgrade and want to clear the lock.</label>
                         <label class="admin-auth-option"><input type="checkbox" name="disable_maintenance" value="1" checked> Also disable maintenance mode</label>
                         <div class="admin-settings-save"><button type="submit">Clear upgrade lock</button></div>

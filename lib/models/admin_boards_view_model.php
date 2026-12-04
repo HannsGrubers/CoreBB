@@ -30,7 +30,6 @@ require_once __DIR__ . '/../helpers/private_board_helpers.php';
 
 /**
  * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return void No return value.
  */
@@ -42,7 +41,6 @@ function corebb_admin_boards_ensure_schema(): void
 
 /**
  * Usage: Load categories and boards in display order for the board manager.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -55,6 +53,7 @@ function corebb_admin_boards_structure(): array
         if ($catId <= 0) { continue; }
         $categories[$catId] = [
             'id' => $catId,
+            'parent_id' => (int)($cat['parent_id'] ?? 0),
             'name' => (string)($cat['name'] ?? ''),
             'private' => (int)($cat['private'] ?? 0),
             'secure_archive' => (int)($cat['secure_archive'] ?? 0),
@@ -80,6 +79,7 @@ function corebb_admin_boards_structure(): array
         }
         $categories[$catId]['boards'][] = [
             'id' => (int)($board['id'] ?? 0),
+            'parent_id' => (int)($board['parent_id'] ?? 0),
             'name' => (string)($board['name'] ?? ''),
             'description' => (string)($board['description'] ?? ''),
             'board_type' => (string)($board['board_type'] ?? 'discussion'),
@@ -90,8 +90,8 @@ function corebb_admin_boards_structure(): array
             'lastpstdate' => (string)($board['lastpstdate'] ?? ''),
             'private' => (int)($board['private'] ?? 0),
             'secure_archive' => (int)($board['secure_archive'] ?? 0),
-            'effective_private' => ((int)($board['private'] ?? 0) === 1 || (int)($categories[$catId]['private'] ?? 0) === 1) ? 1 : 0,
-            'effective_secure_archive' => ((int)($board['secure_archive'] ?? 0) === 1 || (int)($categories[$catId]['secure_archive'] ?? 0) === 1) ? 1 : 0,
+            'effective_private' => corebb_private_board_is_effectively_private($board + ['category_private'=>$categories[$catId]['private']]),
+            'effective_secure_archive' => corebb_secure_archive_board_is_effectively_locked($board + ['category_secure_archive'=>$categories[$catId]['secure_archive']]),
         ];
     }
 
@@ -107,25 +107,29 @@ function corebb_admin_boards_structure(): array
  */
 function corebb_admin_boards_structure_for_view(array $viewer): array
 {
-    $categories = corebb_admin_boards_structure();
+    $categories = corebb_tree_order(corebb_admin_boards_structure());
     $canManageSecureArchive = (int)($viewer['accesslevel'] ?? 0) >= 5;
-    $categoryTotal = count($categories);
-
+    $categoriesById = array_column($categories,null,'id');
+    $parentCategories = array_fill_keys(array_column($categories,'parent_id'),true);
     foreach ($categories as $catIndex => $category) {
-        $categoryLocked = !empty($category['missing']) || (!empty($category['secure_archive']) && !$canManageSecureArchive);
-        $prevCategory = $catIndex > 0 ? ($categories[$catIndex - 1] ?? null) : null;
-        $nextCategory = $catIndex < $categoryTotal - 1 ? ($categories[$catIndex + 1] ?? null) : null;
+        $categoryLocked = !empty($category['missing']) || (corebb_secure_archive_category_is_locked($category) && !$canManageSecureArchive);
+        $prevCategory = $categoriesById[$category['previous_id']] ?? null;
+        $nextCategory = $categoriesById[$category['next_id']] ?? null;
         $prevLocked = is_array($prevCategory) && !empty($prevCategory['secure_archive']) && !$canManageSecureArchive;
         $nextLocked = !empty($nextCategory['missing']) || (!empty($nextCategory['secure_archive']) && !$canManageSecureArchive);
 
-        $categories[$catIndex]['can_move_up'] = $catIndex > 0 && !$categoryLocked && !$prevLocked;
-        $categories[$catIndex]['can_move_down'] = $catIndex < $categoryTotal - 1 && !$categoryLocked && !$nextLocked;
+        $categories[$catIndex]['can_move_up'] = $prevCategory && !$categoryLocked && !$prevLocked;
+        $categories[$catIndex]['can_move_down'] = $nextCategory && !$categoryLocked && !$nextLocked;
         $categories[$catIndex]['up_id'] = $prevCategory['id'] ?? null;
         $categories[$catIndex]['down_id'] = $nextCategory['id'] ?? null;
-        $categories[$catIndex]['can_delete'] = !$categoryLocked;
+        $categories[$catIndex]['effective_secure_archive'] = corebb_secure_archive_category_is_locked($category);
+        $categories[$catIndex]['can_delete'] = !$categoryLocked && !$category['boards'] && !isset($parentCategories[$category['id']]);
         $categories[$catIndex]['can_add_board'] = !$categoryLocked;
 
-        $boards = $category['boards'] ?? [];
+        $boards = corebb_tree_order($category['boards'] ?? []);
+        $categories[$catIndex]['boards'] = $boards;
+        $boardsById = array_column($boards,null,'id');
+        $parentBoards = array_fill_keys(array_column($boards,'parent_id'),true);
         $boardTotal = count($boards);
         $topicTotal = 0;
         $postTotal = 0;
@@ -137,14 +141,14 @@ function corebb_admin_boards_structure_for_view(array $viewer): array
             $postTotal += (int)($board['postcount'] ?? 0);
 
             $categories[$catIndex]['boards'][$boardIndex]['url'] = corebb_board_url($boardId, 1, $boardName);
-            $before = $boards[$boardIndex - 1] ?? null;
-            $after = $boards[$boardIndex + 1] ?? null;
+            $before = $boardsById[$board['previous_id']] ?? null;
+            $after = $boardsById[$board['next_id']] ?? null;
             $categories[$catIndex]['boards'][$boardIndex]['can_move_up'] = $before && !$boardLocked && ($canManageSecureArchive || empty($before['effective_secure_archive'])) && empty($category['missing']);
             $categories[$catIndex]['boards'][$boardIndex]['can_move_down'] = $after && !$boardLocked && ($canManageSecureArchive || empty($after['effective_secure_archive'])) && empty($category['missing']);
             $categories[$catIndex]['boards'][$boardIndex]['up_id'] = $before['id'] ?? null;
             $categories[$catIndex]['boards'][$boardIndex]['down_id'] = $after['id'] ?? null;
             $categories[$catIndex]['boards'][$boardIndex]['can_manage_access'] = !$boardLocked;
-            $categories[$catIndex]['boards'][$boardIndex]['can_delete'] = !$boardLocked;
+            $categories[$catIndex]['boards'][$boardIndex]['can_delete'] = !$boardLocked && !isset($parentBoards[$boardId]);
         }
         $categories[$catIndex]['board_count'] = $boardTotal;
         $categories[$catIndex]['topic_total'] = $topicTotal;
@@ -222,7 +226,10 @@ function corebb_admin_move_structure_item(bool $category, int $id, string $direc
             $scope = ' WHERE categoryid=?';
             $params[] = $parentId;
         }
-        $rows = db_all("SELECT id,name,position,secure_archive FROM $table$scope ORDER BY position,id" . $lock, $params);
+        $rows = db_all("SELECT * FROM $table$scope ORDER BY position,id" . $lock, $params);
+        $byId = array_column($rows,null,'id');
+        $parent = (int)($byId[$id]['parent_id'] ?? 0);
+        $rows = array_values(array_filter($rows, static fn($r) => (int)($r['parent_id'] ?? 0) === $parent));
         $index = array_search($id, array_map('intval', array_column($rows, 'id')), true);
         if ($index === false) { return [false, 'The board structure changed. Review its current order.']; }
         $neighbor = $index + ($direction === 'up' ? -1 : 1);
@@ -231,6 +238,10 @@ function corebb_admin_move_structure_item(bool $category, int $id, string $direc
             return [false, 'The order changed since you opened this page. Review it before moving again.'];
         }
         if (!$admin && ($rows[$index]['secure_archive'] || $rows[$neighbor]['secure_archive'])) {
+            return [false, corebb_secure_archive_denied_message()];
+        }
+        if (!$admin && ($category ? !corebb_secure_archive_user_can_modify_category_id($id,(int)$viewer['accesslevel'])
+            : !corebb_secure_archive_user_can_write_board_id($id,(int)$viewer['accesslevel']))) {
             return [false, corebb_secure_archive_denied_message()];
         }
         $name = $rows[$index]['name'];
@@ -246,6 +257,7 @@ function corebb_admin_move_structure_item(bool $category, int $id, string $direc
         if (corebb_db_connection()->inTransaction()) { db_rollback(); }
     }
     corebb_adminlog_viewer($viewer, 'Moved ' . ($category ? 'category' : 'board') . " #$id $direction");
+    corebb_tree_reset();
     return [true, "Moved $name $direction."];
 }
 
@@ -273,7 +285,6 @@ function corebb_admin_manage_boards_model(array $viewer, array $get, array $post
 
 /**
  * Usage: Build and process the add category admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -283,6 +294,7 @@ function corebb_admin_manage_boards_model(array $viewer, array $get, array $post
 function corebb_admin_add_category_model(array $viewer, array $get, array $post): array
 {
     $model = corebb_admin_boards_base($viewer, 'add_category');
+    $model['parent_id'] = (int)($post['parent_id'] ?? $get['parent_id'] ?? 0);
     $model['catname'] = '';
     $model['private'] = 0;
     $model['secure_archive'] = 0;
@@ -320,7 +332,9 @@ function corebb_admin_add_category_model(array $viewer, array $get, array $post)
             return $model;
         }
 
-        if (corebb_admin_add_category($catname, $isPrivate, $isSecureArchive, $defaultOpen)) {
+        [$ok,$error] = corebb_tree_save('boards',0,$model['parent_id'],0,$viewer,
+            static fn() => corebb_admin_add_category($catname,$isPrivate,$isSecureArchive,$defaultOpen));
+        if ($ok) {
             {
                 corebb_adminlog_entry((string)($viewer['username'] ?? ''), (int)($viewer['accesslevel'] ?? 0), "Added category: {$catname}");
             }
@@ -332,7 +346,7 @@ function corebb_admin_add_category_model(array $viewer, array $get, array $post)
             $model['default_open'] = 0;
             $model['categories'] = corebb_admin_boards_structure_for_view($viewer);
         } else {
-            $model['messages'][] = 'Error adding category: ' . db_error();
+            $model['messages'][] = $error;
             $model['step'] = 'form';
         }
     }
@@ -342,7 +356,6 @@ function corebb_admin_add_category_model(array $viewer, array $get, array $post)
 
 /**
  * Usage: Build and process the delete category admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -369,7 +382,7 @@ function corebb_admin_delete_category_model(array $viewer, array $get, array $po
         return $model;
     }
 
-    if ((int)($cat['secure_archive'] ?? 0) === 1 && (int)($viewer['accesslevel'] ?? 0) < 5) {
+    if (corebb_secure_archive_category_is_locked($cat) && (int)($viewer['accesslevel'] ?? 0) < 5) {
         $model['messages'][] = corebb_secure_archive_denied_message();
         return $model;
     }
@@ -382,17 +395,19 @@ function corebb_admin_delete_category_model(array $viewer, array $get, array $po
         'secure_archive' => (int)($cat['secure_archive'] ?? 0),
     ];
     $model['board_count'] = $boardCount;
+    $model['has_subcategories'] = corebb_tree_has_children('boards',$id);
 
     if ($method === 'delete') {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             $model['messages'][] = 'Use the confirmation button to delete this category.';
             return $model;
         }
-        if ($boardCount > 0) {
-            $model['messages'][] = 'This category still contains boards. Move or delete those boards first.';
+        if ($boardCount > 0 || $model['has_subcategories']) {
+            $model['messages'][] = 'Move the boards and subcategories out of this category before deleting it.';
             return $model;
         }
         if (db_run('DELETE FROM boards WHERE id = ?', [$id])) {
+            corebb_tree_reset();
             {
                 corebb_adminlog_entry((string)($viewer['username'] ?? ''), (int)($viewer['accesslevel'] ?? 0), "Deleted category: {$id}");
             }
@@ -409,27 +424,6 @@ function corebb_admin_delete_category_model(array $viewer, array $get, array $po
 
 /**
  * Usage: Return option rows used by an admin form.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @return array Data prepared for the admin template or caller.
- */
-function corebb_admin_boards_category_options(): array
-{
-    $rows = [];
-    foreach (db_all('SELECT id, name, private, secure_archive FROM boards ORDER BY position ASC, id ASC') as $row) {
-        $rows[] = [
-            'id' => (int)($row['id'] ?? 0),
-            'name' => (string)($row['name'] ?? ''),
-            'private' => (int)($row['private'] ?? 0),
-            'secure_archive' => (int)($row['secure_archive'] ?? 0),
-        ];
-    }
-    return $rows;
-}
-
-/**
- * Usage: Return option rows used by an admin form.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $excludeId Board id to omit from the option list.
  * @return array Data prepared for the admin template or caller.
@@ -456,7 +450,6 @@ function corebb_admin_boards_forum_options(int $excludeId = 0): array
 
 /**
  * Usage: Build and process the modify category admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -493,7 +486,8 @@ function corebb_admin_modify_category_model(array $viewer, array $get, array $po
         } elseif (!corebb_text_is_simple_label($name)) {
             $model['messages'][] = 'Sorry, you may only use letters, numbers, spaces, punctuation, and underscores in category names.';
         } else {
-            $ok = db_run('UPDATE boards SET name = ?, private = ?, secure_archive = ?, default_open = ? WHERE id = ?', [$name, $private, $secureArchive, $defaultOpen, $id]);
+            [$ok,$error] = corebb_tree_save('boards',$id,(int)($post['parent_id'] ?? -1),0,$viewer,
+                static fn() => db_run('UPDATE boards SET name=?,private=?,secure_archive=?,default_open=? WHERE id=?', [$name,$private,$secureArchive,$defaultOpen,$id]), $private);
             if ($ok) {
                 $model['messages'][] = 'Category successfully updated.';
                 $model['saved'] = true;
@@ -501,7 +495,7 @@ function corebb_admin_modify_category_model(array $viewer, array $get, array $po
                     corebb_adminlog_entry((string)($viewer['username'] ?? ''), (int)($viewer['accesslevel'] ?? 0), "Modified category: {$id}");
                 }
             } else {
-                $model['messages'][] = 'Error updating category: ' . db_error();
+                $model['messages'][] = $error;
             }
         }
     }
@@ -515,6 +509,8 @@ function corebb_admin_modify_category_model(array $viewer, array $get, array $po
     $boardCount = (int)db_value('SELECT COUNT(*) FROM forums WHERE categoryid = ?', [$id], 0);
     $model['category'] = [
         'id' => $id,
+        'parent_id' => (int)($cat['parent_id'] ?? 0),
+        'effective_secure_archive' => corebb_secure_archive_category_is_locked($cat),
         'name' => (string)($cat['name'] ?? ''),
         'private' => (int)($cat['private'] ?? 0),
         'secure_archive' => (int)($cat['secure_archive'] ?? 0),
@@ -526,7 +522,6 @@ function corebb_admin_modify_category_model(array $viewer, array $get, array $po
 
 /**
  * Usage: Build and process the add board admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -537,7 +532,7 @@ function corebb_admin_add_board_model(array $viewer, array $get, array $post): a
 {
     $model = corebb_admin_boards_base($viewer, 'add_board');
     $catId = (int)($get['catid'] ?? $post['catid'] ?? 0);
-    $model['categories'] = corebb_admin_boards_category_options();
+    $model['location'] = $post['location'] ?? (isset($get['parent_id']) ? 'b' . (int)$get['parent_id'] : 'c' . $catId);
     $model['catid'] = $catId;
     $model['newboardname'] = '';
     $model['newboarddescription'] = '';
@@ -551,6 +546,7 @@ function corebb_admin_add_board_model(array $viewer, array $get, array $post): a
         $timer = max(0, min(999, (int)($post['boardtimer'] ?? 30)));
         $catId = (int)($post['catid'] ?? 0);
         $isPrivate = (int)($post['private'] ?? 0) ? 1 : 0;
+        [$parent,$catId] = corebb_tree_location($post, $catId);
         $model['catid'] = $catId;
         $type = $post['board_type'] ?? 'discussion';
         if (!in_array($type, ['discussion', 'knowledge_base'], true) || !corebb_kb_prepare_schema()) {
@@ -571,11 +567,9 @@ function corebb_admin_add_board_model(array $viewer, array $get, array $post): a
         } elseif ($name === '') {
             $model['messages'][] = 'Board name may not be blank.';
         } else {
-            $position = corebb_admin_next_forum_position($catId);
-            $ok = db_run(
-                'INSERT INTO forums (categoryid, name, description, edittimer, position, private, board_type) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [$catId, $name, $desc, $timer, $position, $isPrivate, $type]
-            );
+            [$ok,$error] = corebb_tree_save('forums',0,$parent,$catId,$viewer,
+                static fn($category) => db_run('INSERT INTO forums (categoryid,name,description,edittimer,position,private,board_type) VALUES (?,?,?,?,0,?,?)',
+                    [$category,$name,$desc,$timer,$isPrivate,$type]));
             if ($ok) {
                 $model['messages'][] = 'Successfully added board.';
                 $model['added'] = true;
@@ -587,7 +581,7 @@ function corebb_admin_add_board_model(array $viewer, array $get, array $post): a
                     corebb_adminlog_entry((string)($viewer['username'] ?? ''), (int)($viewer['accesslevel'] ?? 0), "Added board: {$name}");
                 }
             } else {
-                $model['messages'][] = 'Error adding board: ' . db_error();
+                $model['messages'][] = $error;
             }
         }
     }
@@ -597,7 +591,6 @@ function corebb_admin_add_board_model(array $viewer, array $get, array $post): a
 
 /**
  * Usage: Build and process the modify board admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -611,7 +604,6 @@ function corebb_admin_modify_board_model(array $viewer, array $get, array $post)
     $model = corebb_admin_boards_base($viewer, 'modify_board');
     $model['method'] = $method;
     $model['board'] = null;
-    $model['categories'] = corebb_admin_boards_category_options();
     $model['target_boards'] = [];
     $model['access_users'] = [];
     $model['done'] = false;
@@ -667,8 +659,10 @@ function corebb_admin_modify_board_model(array $viewer, array $get, array $post)
             return $model;
         }
         $newCatId = (int)($post['categoryid'] ?? 0);
+        $previousParent = $newCatId === (int)($existingBoard['categoryid'] ?? 0) ? (int)($existingBoard['parent_id'] ?? 0) : 0;
+        [$parent,$newCatId] = corebb_tree_location($post, $newCatId, $previousParent);
         $isPrivate = (int)($post['private'] ?? 0) ? 1 : 0;
-        $current = db_one('SELECT f.categoryid, f.secure_archive, b.secure_archive AS category_secure_archive FROM forums f LEFT JOIN boards b ON b.id = f.categoryid WHERE f.id = ? LIMIT 1', [$id]);
+        $current = db_one('SELECT f.id, f.categoryid, f.secure_archive, b.secure_archive AS category_secure_archive FROM forums f LEFT JOIN boards b ON b.id = f.categoryid WHERE f.id = ? LIMIT 1', [$id]);
         if (!$current) {
             $model['messages'][] = 'Unknown board.';
         } elseif ($name === '') {
@@ -680,15 +674,9 @@ function corebb_admin_modify_board_model(array $viewer, array $get, array $post)
         } elseif (!corebb_secure_archive_user_can_modify_category_id($newCatId, (int)($viewer['accesslevel'] ?? 0))) {
             $model['messages'][] = corebb_secure_archive_denied_message();
         } else {
-            $oldCatId = (int)($current['categoryid'] ?? 0);
-            $position = $newCatId === $oldCatId ? null : corebb_admin_next_forum_position($newCatId);
-            if ($position === null) {
-                $ok = db_run('UPDATE forums SET name = ?, description = ?, edittimer = ?, categoryid = ?, private = ?, board_type = ? WHERE id = ?', [$name, $desc, $timer, $newCatId, $isPrivate, $type, $id]);
-            } else {
-                $ok = db_run('UPDATE forums SET name = ?, description = ?, edittimer = ?, categoryid = ?, position = ?, private = ?, board_type = ? WHERE id = ?', [$name, $desc, $timer, $newCatId, $position, $isPrivate, $type, $id]);
-                corebb_admin_reindex_forum_positions($oldCatId);
-                corebb_admin_reindex_forum_positions($newCatId);
-            }
+            [$ok,$error] = corebb_tree_save('forums',$id,$parent,$newCatId,$viewer,
+                static fn($category) => db_run('UPDATE forums SET name=?,description=?,edittimer=?,categoryid=?,private=?,board_type=? WHERE id=?',
+                    [$name,$desc,$timer,$category,$isPrivate,$type,$id]), $isPrivate);
             if ($ok) {
                 $model['messages'][] = 'Successfully edited the board.';
                 {
@@ -743,6 +731,7 @@ function corebb_admin_modify_board_model(array $viewer, array $get, array $post)
     corebb_mod_ensure_schema();
     $topicCount = (int)db_value('SELECT COUNT(DISTINCT t.id) FROM topics t INNER JOIN posts p ON p.threadid = t.id AND p.is_deleted = 0 WHERE t.boardid = ? AND t.is_deleted = 0', [$id], 0);
     $postCount = (int)db_value('SELECT COUNT(*) FROM posts WHERE boardid = ? AND is_deleted = 0', [$id], 0);
+    $model['location'] = !empty($board['parent_id']) ? 'b' . $board['parent_id'] : 'c' . $board['categoryid'];
     $model['board'] = [
         'board_type' => $board['board_type'] ?? 'discussion',
         'id' => $id,

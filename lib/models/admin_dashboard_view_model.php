@@ -23,7 +23,6 @@ require_once __DIR__ . '/../helpers/admin_log_helpers.php';
 
 /**
  * Usage: Count rows in a table for dashboard totals.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @return int Numeric result for the caller.
@@ -54,7 +53,6 @@ function corebb_admin_dashboard_count_table(string $table): int
 
 /**
  * Usage: Fetch a small row set for dashboard panels.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $sql SQL query text.
  * @param array $params SQL parameter list, appended by reference when needed.
@@ -78,7 +76,6 @@ function corebb_admin_dashboard_rows(string $sql, array $params = [], int $limit
 
 /**
  * Usage: Fetch active admin-level users for the dashboard.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -89,7 +86,6 @@ function corebb_admin_dashboard_admins(): array
 
 /**
  * Usage: Fetch recent admin actions for a dashboard panel.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $level Staff level already authorized for this dashboard.
  * @param int $limit Maximum rows to return.

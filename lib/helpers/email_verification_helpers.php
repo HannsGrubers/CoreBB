@@ -49,17 +49,6 @@ function corebb_email_verification_ensure_schema(): bool
 }
 
 /**
- * Usage: Resolve the public site root used when building verification links.
- * Referenced by: corebb_email_verification_url().
- *
- * @return string Absolute public base URL without a trailing slash.
- */
-function corebb_email_verification_base_url(): string
-{
-    return corebb_mail_account_base_url();
-}
-
-/**
  * Usage: Build the public verification URL sent to a new user.
  * Referenced by: corebb_email_verification_send().
  *
@@ -68,7 +57,7 @@ function corebb_email_verification_base_url(): string
  */
 function corebb_email_verification_url(string $token): string
 {
-    $base = corebb_email_verification_base_url();
+    $base = corebb_mail_account_base_url();
     return $base === '' ? '' : $base . '/verify-email/?token=' . rawurlencode($token);
 }
 

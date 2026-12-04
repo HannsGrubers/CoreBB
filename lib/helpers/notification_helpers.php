@@ -1039,8 +1039,15 @@ function corebb_notifications_broadcast_all(string $type, string $title, string 
 
     if ($boardId > 0) {
         $board = corebb_private_board_row($boardId);
-        $isPrivate = is_array($board) && (((int)($board['private'] ?? 0) === 1) || ((int)($board['category_private'] ?? 0) === 1));
-        if ($isPrivate) {
+        $tree = corebb_tree_graph();
+        if ($tree) {
+            $rule = $tree['access'][$boardId] ?? null;
+            if (!$rule || $rule['invalid']) { return 0; }
+            foreach (array_unique($rule['required']) as $grantBoard) {
+                $where[] = '(u.accesslevel >= 5 OR EXISTS (SELECT 1 FROM private_board_access pba WHERE pba.boardid=? AND pba.userid=u.id))';
+                $params[] = $grantBoard;
+            }
+        } elseif (is_array($board) && corebb_private_board_is_effectively_private($board)) {
             corebb_private_ensure_schema();
             $where[] = '(u.accesslevel >= 5 OR EXISTS (SELECT 1 FROM private_board_access pba WHERE pba.boardid = ? AND pba.userid = u.id LIMIT 1))';
             $params[] = $boardId;

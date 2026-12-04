@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/board_hierarchy.php';
 /*                        ''~``
                          ( o o )
  +------------------.oooO--(_)--Oooo.--------------------+
@@ -136,6 +137,8 @@ function corebb_private_board_row(int $boardId)
  */
 function corebb_secure_archive_board_is_effectively_locked(array $board): bool
 {
+    $tree = corebb_tree_graph();
+    if ($tree && isset($board['id'])) { return $tree['access'][(int)$board['id']]['archive'] ?? true; }
     return ((int)($board['secure_archive'] ?? 0) === 1) || ((int)($board['category_secure_archive'] ?? 0) === 1);
 }
 
@@ -148,6 +151,8 @@ function corebb_secure_archive_board_is_effectively_locked(array $board): bool
  */
 function corebb_secure_archive_category_is_locked(array $category): bool
 {
+    $tree = corebb_tree_graph();
+    if ($tree && isset($category['id'])) { return $tree['categories'][(int)$category['id']]['archive'] ?? true; }
     return ((int)($category['secure_archive'] ?? 0) === 1);
 }
 
@@ -262,7 +267,7 @@ function corebb_secure_archive_user_can_modify_post_id(int $postId, ?int $access
  */
 function corebb_secure_archive_denied_message(): string
 {
-    return 'This board belongs to the Secure Archive. Its contents are public read-only and can only be changed by an administrator.';
+    return 'This board belongs to the Secure Archive. Only an administrator can change its contents.';
 }
 
 /**
@@ -274,6 +279,11 @@ function corebb_secure_archive_denied_message(): string
  */
 function corebb_private_board_is_effectively_private(array $board): bool
 {
+    $tree = corebb_tree_graph();
+    if ($tree && isset($board['id'])) {
+        $rule = $tree['access'][(int)$board['id']] ?? null;
+        return !$rule || $rule['invalid'] || !empty($rule['required']);
+    }
     return ((int)($board['private'] ?? 0) === 1) || ((int)($board['category_private'] ?? 0) === 1);
 }
 
@@ -318,6 +328,8 @@ function corebb_private_user_can_view_board_row(array $board, ?int $userId = nul
         return true;
     }
 
+    $tree = corebb_tree_graph();
+    if ($tree) { return isset($tree['access'][$boardId]) && !isset(corebb_tree_hidden((int)$userId)[$boardId]); }
     if (!corebb_private_board_is_effectively_private($board)) {
         return true;
     }
@@ -348,11 +360,14 @@ function corebb_private_user_can_view_board_id(int $boardId, ?int $userId = null
  * @param string $categoryAlias SQL alias for boards/categories.
  * @param int|null $userId Explicit user id, or null to use current viewer.
  * @param int|null $accessLevel Explicit access level, or null to use current viewer.
+ * @param bool $ensureSchema Set to false for read-only counts that can default to zero on older schemas.
  * @return array{0: string, 1: array<int, mixed>} SQL fragment and bound parameters.
  */
-function corebb_private_sql_visible_board_clause(string $forumAlias = 'f', string $categoryAlias = 'b', ?int $userId = null, ?int $accessLevel = null): array
+function corebb_private_sql_visible_board_clause(string $forumAlias = 'f', string $categoryAlias = 'b', ?int $userId = null, ?int $accessLevel = null, bool $ensureSchema = true): array
 {
-    corebb_private_ensure_schema();
+    if ($ensureSchema) {
+        corebb_private_ensure_schema();
+    }
     $forumAlias = preg_match('/^[A-Za-z0-9_]+$/', $forumAlias) ? $forumAlias : 'f';
     $categoryAlias = preg_match('/^[A-Za-z0-9_]+$/', $categoryAlias) ? $categoryAlias : 'b';
 
@@ -361,6 +376,11 @@ function corebb_private_sql_visible_board_clause(string $forumAlias = 'f', strin
 
     if (corebb_private_is_admin($accessLevel)) {
         return ['1=1', []];
+    }
+    $tree = corebb_tree_graph();
+    if ($tree) {
+        $allowed = array_diff_key($tree['forums'], corebb_tree_hidden((int)$userId));
+        return [$allowed ? "$forumAlias.id IN (" . implode(',', array_map('intval', array_keys($allowed))) . ')' : '0=1', []];
     }
 
     $publicClause = "(COALESCE({$forumAlias}.private,0) = 0 AND COALESCE({$categoryAlias}.private,0) = 0)";
@@ -395,6 +415,14 @@ function corebb_private_category_visible(array $category, ?int $userId = null, ?
     $accessLevel = $accessLevel ?? corebb_private_current_access_level();
     if (corebb_private_is_admin($accessLevel)) {
         return true;
+    }
+    $tree = corebb_tree_graph();
+    if ($tree && !empty($tree['categories'][$categoryId]['private'])) {
+        $hidden = corebb_tree_hidden((int)$userId);
+        foreach ($tree['forums'] as $id=>$forum) {
+            if (!isset($hidden[$id]) && in_array($categoryId, $tree['categories'][$forum['categoryid']]['chain'] ?? [], true)) { return true; }
+        }
+        return false;
     }
     if ((int)($category['private'] ?? 0) !== 1) {
         return true;
@@ -447,6 +475,7 @@ function corebb_private_fetch_visible_forums_for_category(int $categoryId, ?int 
  */
 function corebb_private_add_board_grant(int $boardId, int $userId, int $grantedBy): bool
 {
+    unset($GLOBALS['corebb_tree_access'][$userId]);
     corebb_private_ensure_schema();
     if ($boardId <= 0 || $userId <= 0) {
         return false;
@@ -470,6 +499,7 @@ function corebb_private_add_board_grant(int $boardId, int $userId, int $grantedB
  */
 function corebb_private_remove_board_grant(int $boardId, int $userId): bool
 {
+    unset($GLOBALS['corebb_tree_access'][$userId]);
     corebb_private_ensure_schema();
     if ($boardId <= 0 || $userId <= 0) {
         return false;

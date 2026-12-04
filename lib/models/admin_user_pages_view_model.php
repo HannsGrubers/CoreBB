@@ -28,7 +28,6 @@ const COREBB_ADMIN_USER_PAGES_RECENT_LIMIT = 5;
 
 /**
  * Usage: Check whether a user-pages column exists.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @param string $column Database column name.
@@ -44,7 +43,6 @@ function corebb_user_pages_column_exists(string $table, string $column): bool
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -55,7 +53,6 @@ function corebb_user_pages_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -119,7 +116,6 @@ function corebb_user_pages_action_error(array $viewer, ?array $target, string $a
 
 /**
  * Usage: Find the target user for the user portal.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $request Query/request values from admin.php.
  * @param array $post Posted form data from admin.php.
@@ -159,7 +155,6 @@ function corebb_user_pages_find_user(array $request, array $post): array
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -181,36 +176,7 @@ function corebb_user_pages_format_full_date(string $value): string
 }
 
 /**
- * Usage: Render a compact boolean value for the user portal.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param mixed $value Raw value to normalize.
- * @return string Normalized or display-ready string.
- */
-function corebb_user_pages_plain_bool($value): string
-{
-    if (is_bool($value)) {
-        return $value ? 'True' : 'False';
-    }
-    $v = strtolower(trim((string)$value));
-    return in_array($v, ['1', 'true', 'yes', 'y', 'on'], true) ? 'True' : 'False';
-}
-
-/**
- * Usage: Render a yes/no value for the user portal.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param mixed $value Raw value to normalize.
- * @return string Normalized or display-ready string.
- */
-function corebb_user_pages_yes_no($value): string
-{
-    return corebb_user_pages_plain_bool($value);
-}
-
-/**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return int Numeric result for the caller.
@@ -225,7 +191,6 @@ function corebb_user_pages_actual_post_count(int $userId): int
 
 /**
  * Usage: Build a compact display summary for Twig.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return ?array Data row when found, otherwise null.
@@ -255,7 +220,6 @@ function corebb_user_pages_icon_summary(array $user): ?array
 
 /**
  * Usage: Prepare a user signature preview for the user portal.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return string Normalized or display-ready string.
@@ -279,7 +243,6 @@ function corebb_user_pages_signature(array $user): string
 
 /**
  * Usage: Prepare a user title preview for the user portal.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return string Normalized or display-ready string.
@@ -295,7 +258,6 @@ function corebb_user_pages_title(array $user): string
 
 /**
  * Usage: Resolve the display label for a user access level.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return string Normalized or display-ready string.
@@ -308,7 +270,6 @@ function corebb_user_pages_user_type(array $user): string
 
 /**
  * Usage: List explicit admin tool grants for a user.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return array Data prepared for the admin template or caller.
@@ -342,7 +303,6 @@ function corebb_user_pages_special_access(int $userId): array
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return array Data prepared for the admin template or caller.
@@ -386,7 +346,6 @@ function corebb_user_pages_fetch_recent_posts(int $userId, array $viewer): array
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return array Data prepared for the admin template or caller.
@@ -483,7 +442,6 @@ function corebb_user_pages_clear_value(array $viewer, array $target, string $act
 
 /**
  * Usage: Build a compact display summary for Twig.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $user User row being displayed or edited.
  * @return array Data prepared for the admin template or caller.
@@ -526,7 +484,6 @@ function corebb_user_pages_summary(array $user, array $viewer): array
 
 /**
  * Usage: Build and process the user pages admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

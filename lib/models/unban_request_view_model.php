@@ -117,7 +117,7 @@ function corebb_unban_request_model(array $viewer, array $post): array
             $model['errors'][] = 'Please include a short explanation for your unban request.';
         } else {
             $now = corebb_admin_mod_now();
-            $ip = corebb_admin_mod_current_ip();
+            $ip = corebb_security_client_ip();
             $existing = db_one("SELECT * FROM unban_requests WHERE userid = ? AND status = 'pending' ORDER BY id DESC LIMIT 1", [$userId]);
             if ($existing) {
                 $ok = db_run(

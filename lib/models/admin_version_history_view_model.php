@@ -19,7 +19,6 @@
 
 /**
  * Usage: Resolve the bundled version-history markdown file.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -73,7 +72,6 @@ function corebb_admin_version_history_parse(string $markdown): array
 
 /**
  * Usage: Load parsed version-history entries for display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -94,7 +92,6 @@ function corebb_admin_version_history_entries(): array
 
 /**
  * Usage: Build and process the version history admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @return array Data prepared for the admin template or caller.

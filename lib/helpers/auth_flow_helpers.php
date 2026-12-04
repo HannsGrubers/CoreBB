@@ -31,6 +31,7 @@ function corebb_auth_redirect(string $url): void
  */
 function corebb_auth_login_expiry_seconds($value): int
 {
+    if ($value === 'never') { return 0; }
     $expiry = (int)$value;
     $allowed = [
         900, 1800, 3600, 7200, 14400, 28800,
@@ -49,8 +50,6 @@ function corebb_auth_login_expiry_seconds($value): int
  */
 function corebb_auth_login_submit_redirect(array $post): string
 {
-    global $CookieDomain;
-
     $username = trim((string)($post['username'] ?? ''));
     $password = (string)($post['password'] ?? '');
     if ($username === '' || $password === '') {
@@ -85,25 +84,9 @@ function corebb_auth_login_submit_redirect(array $post): string
         return '/login/?msg=' . urlencode('Please verify your email address before logging in. Check your email for the verification link.');
     }
 
-    $expiresAt = time() + corebb_auth_login_expiry_seconds($post['expiry'] ?? 0);
-    $loginToken = corebb_auth_create_login_token($userId, $expiresAt);
-    $cookiePayload = [
-        'userid' => $userId,
-        'username' => (string)$userRow['username'],
-        'selector' => $loginToken['selector'],
-        'token' => $loginToken['token'],
-        'expiretime' => $expiresAt,
-    ];
-    $cookiePayload = corebb_security_sign_login_cookie($cookiePayload);
-
-    $cookieSet = corebb_security_set_cookie(
-        'BoardCookieV3',
-        serialize($cookiePayload),
-        $expiresAt,
-        '/',
-        $CookieDomain ?: ''
-    );
-    if (!$cookieSet) {
+    $duration = corebb_auth_login_expiry_seconds($post['expiry'] ?? null);
+    $expiresAt = $duration === 0 ? 0 : time() + $duration;
+    if (!corebb_auth_issue_login_cookie($userId, (string)$userRow['username'], $expiresAt)) {
         return '/login/?msg=' . urlencode('Unable to set login cookie. Please check your browser cookie settings.');
     }
 

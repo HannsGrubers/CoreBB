@@ -466,3 +466,16 @@ body.wb-signal .signal-other-actions .SmallText { font: 13px/1.8 var(--signal-fo
     .signal-filter { max-width: 10.7rem; }
     .signal-footer { display: grid; }
 }
+
+.signal-subcategories {
+    --branch-step: clamp(.5rem, 1.1vw, .9rem);
+    margin: .3rem 0 0 .29rem; border-inline-start: 1px solid var(--wire);
+    padding-inline-start: var(--branch-step);
+}
+.signal-subcategories > .signal-branch { --joint: inherit; --wire: inherit; position: relative; padding-block: .65rem .3rem; }
+.signal-subcategories > .signal-branch::before {
+    content: ''; position: absolute; inset-inline-end: 100%; top: 1.28rem;
+    width: var(--branch-step); border-block-start: 1px solid var(--wire);
+}
+.signal-subcategories .signal-branch-heading h2 { font-size: .9rem; }
+.signal-subcategories .signal-subcategories .signal-subcategories .signal-subcategories .signal-subcategories { --branch-step: .2rem; }

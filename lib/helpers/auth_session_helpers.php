@@ -44,7 +44,8 @@ function corebb_auth_load_cookie_user(): bool
         return false;
     }
 
-    if (!corebb_auth_verify_login_token($userId, $selector, $token))
+    $never = ($cookie['expiretime'] ?? null) === 0 && isset($cookie['renew_after']);
+    if (!corebb_auth_verify_login_token($userId, $selector, $token, $never))
     {
         corebb_clear_cookie('BoardCookieV3');
         $_SESSION['userid'] = '';
@@ -61,6 +62,9 @@ function corebb_auth_load_cookie_user(): bool
     }
 
     $MyData = $userlogindata_a;
+    if ($never && (int)$cookie['renew_after'] <= time()) {
+        corebb_auth_write_login_cookie($cookie);
+    }
     $_SESSION['userid'] = $userlogindata_a['id'] ?? '';
 
     return true;

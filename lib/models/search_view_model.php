@@ -84,17 +84,6 @@ function corebb_search_boolean_query(string $value): string
 }
 
 /**
- * Usage: Check whether the optional full-text search indexes are ready.
- * Referenced by: corebb_search_fulltext_query().
- *
- * @return bool True when full-text search can be used.
- */
-function corebb_search_fulltext_enabled(): bool
-{
-    return corebb_perf_search_fulltext_ready();
-}
-
-/**
  * Usage: Build a full-text query only when the search indexes are available.
  * Referenced by: post and topic search loaders.
  *
@@ -103,7 +92,7 @@ function corebb_search_fulltext_enabled(): bool
  */
 function corebb_search_fulltext_query(string $q): string
 {
-    if (!corebb_search_fulltext_enabled()) {
+    if (!corebb_perf_search_fulltext_ready()) {
         return '';
     }
     return corebb_search_boolean_query($q);

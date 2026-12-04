@@ -4,6 +4,14 @@
 </table>
 {% endif %}
 
+{% if model.categoryBranches is defined %}
+<div class="wb-category-forest">
+    {% if model.favorites %}<table class="wb-cellspace-1 wb-cellpad-0 wb-table" style="width:100%">{% include 'partials/index_category_open.twig' with {category:{title:'Your Favorite Boards'}, forums:model.favorites, isFavorites:true} only %}</table>{% endif %}
+    {% for entry in model.categoryBranches[0] %}
+        {{ _self.branch(entry, model.categoryBranches, model.showEmptyArchiveBoards) }}
+    {% endfor %}
+</div>
+{% else %}
 <table class="wb-cellspace-1 wb-cellpad-0 wb-table" style="width: 100%;">
     {% if model.expandedCategory is not empty %}
         {% for openCategory in model.openCategories|default([]) %}
@@ -42,3 +50,28 @@
         {% include 'partials/index_category_closed.twig' with {category: category} only %}
     {% endfor %}
 </table>
+{% endif %}
+
+{% macro branch(entry, groups, showEmpty) %}
+    {% set cat = entry.category %}
+    {% set nested = cat.depth > 0 %}
+    <section class="wb-category-section" aria-label="{{ cat.title }}" data-category-id="{{ cat.id }}" style="--branch-level:{{ min(cat.depth, 5) }}">
+        {% if nested %}
+            <h3 class="BoardColumn wb-subcategory-heading"><a class="BoardColumnLink BoardCategoryLink" href="{{ url(entry.closed ? cat.expand_url : cat.collapse_url) }}" aria-expanded="{{ entry.closed ? 'false' : 'true' }}">
+                <span class="BoardCategoryToggle wb-subcategory-toggle" aria-hidden="true">{{ entry.closed ? '[+]' : '[-]' }}</span>{{ cat.title }}
+            </a></h3>
+        {% endif %}
+        {% if not nested or (not entry.closed and (entry.forums or not groups[cat.id]|default([]) or entry.hiddenEmptyArchiveBoardCount)) %}
+        <table class="wb-cellspace-1 wb-cellpad-0 wb-table wb-category-table" aria-label="{{ cat.title }}">
+            <colgroup><col class="wb-category-marker"><col><col class="wb-category-stat"><col class="wb-category-stat"><col class="wb-category-stat"></colgroup>
+            {% if entry.closed %}{% include 'partials/index_category_closed.twig' with {category:cat} only %}
+            {% else %}{% include 'partials/index_category_open.twig' with entry|merge({nested:nested, showEmptyArchiveBoards:showEmpty}) only %}{% endif %}
+        </table>
+        {% endif %}
+        {% if not entry.closed and groups[cat.id]|default([]) %}
+        <div class="wb-category-children">
+            {% for child in groups[cat.id] %}{{ _self.branch(child, groups, showEmpty) }}{% endfor %}
+        </div>
+        {% endif %}
+    </section>
+{% endmacro %}

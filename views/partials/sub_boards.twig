@@ -1,0 +1,5 @@
+{% if model.subBoards %}
+<nav class="BoardRowB wb-sub-boards" style="display:flex;align-items:baseline;flex-wrap:wrap;gap:.35em 1.1em;padding:.7em" aria-label="Sub-boards"><strong>Sub-boards</strong>
+    {% for child in model.subBoards %}<a class="BoardRowBLink" href="{{ url(child.url) }}">{{ child.name }}</a>{% endfor %}
+</nav>
+{% endif %}

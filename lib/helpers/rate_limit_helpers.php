@@ -134,17 +134,6 @@ function corebb_rate_limit_cleanup(): void
 }
 
 /**
- * Usage: Resolve the client IP used by IP-based rate-limit identities.
- * Referenced by: identity builders and login/registration/report limiters.
- *
- * @return string Client IP address, or "Unknown" when unavailable.
- */
-function corebb_rate_limit_current_ip(): string
-{
-    return (string)corebb_security_client_ip();
-}
-
-/**
  * Usage: Hash a rate-limit identity before storing it in the database.
  * Referenced by: check and reset helpers.
  *
@@ -173,7 +162,7 @@ function corebb_rate_limit_user_identity(array $user): string
     if ($userId > 0) {
         return 'user:' . $userId;
     }
-    return 'ip:' . corebb_rate_limit_current_ip();
+    return 'ip:' . corebb_security_client_ip();
 }
 
 /**
@@ -501,7 +490,7 @@ function corebb_rate_limit_login_attempt(string $username): array
         return corebb_rate_limit_allowed_disabled('login');
     }
 
-    $ip = corebb_rate_limit_current_ip();
+    $ip = corebb_security_client_ip();
     $name = strtolower(trim($username));
     if ($name === '') {
         $name = 'unknown';
@@ -538,7 +527,7 @@ function corebb_rate_limit_login_attempt(string $username): array
  */
 function corebb_rate_limit_login_success(string $username): void
 {
-    $ip = corebb_rate_limit_current_ip();
+    $ip = corebb_security_client_ip();
     $name = strtolower(trim($username));
     if ($name === '') {
         return;
@@ -558,7 +547,7 @@ function corebb_rate_limit_registration_attempt(): array
         return corebb_rate_limit_allowed_disabled('registration');
     }
 
-    $identity = 'ip:' . corebb_rate_limit_current_ip();
+    $identity = 'ip:' . corebb_security_client_ip();
     return corebb_rate_limit_check_rules([
         [
             'action' => 'registration_ip_10m',
@@ -658,7 +647,7 @@ function corebb_rate_limit_report_submit(array $user): array
         return corebb_rate_limit_allowed_disabled('report');
     }
     $identity = corebb_rate_limit_user_identity($user);
-    $ip = corebb_rate_limit_current_ip();
+    $ip = corebb_security_client_ip();
     return corebb_rate_limit_check_rules([
         [
             'action' => 'report_user_10m',

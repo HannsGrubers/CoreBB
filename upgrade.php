@@ -14,7 +14,6 @@ require_once __DIR__ . '/lib/helpers/admin_log_helpers.php';
 define('IN_ADMIN', true);
 
 require_once __DIR__ . '/lib/helpers/bootstrap.php';
-require_once __DIR__ . '/lib/models/admin_user_tools_view_model.php';
 require_once __DIR__ . '/lib/helpers/corebb_update_package_helpers.php';
 
 function corebb_upgrade_h($value): string
@@ -43,13 +42,6 @@ function corebb_upgrade_deny(string $message, int $status = 403): never
     exit;
 }
 
-function corebb_upgrade_log(array $viewer, string $action, string $type, string $description = ''): void
-{
-    {
-        corebb_adminlog_viewer($viewer, $action, $type, $description);
-    }
-}
-
 function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?array &$preview): array
 {
     $messages = [];
@@ -67,7 +59,7 @@ function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?
                 throw new RuntimeException('No validated update package is currently staged.');
             }
             $messages[] = 'Recovery preview generated for CoreBB ' . (string)($preview['package_version'] ?? 'unknown') . '.';
-            corebb_upgrade_log($viewer, 'CoreBB recovery preview generated', 'update_preview_generated', 'Target version: ' . (string)($preview['package_version'] ?? ''));
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery preview generated', 'update_preview_generated', 'Target version: ' . (string)($preview['package_version'] ?? ''));
         } elseif ($action === 'apply_package') {
             if ((string)($_POST['backup_confirmed'] ?? '') !== '1') {
                 throw new RuntimeException('Confirm that you have backed up the CoreBB files and database before applying an upgrade.');
@@ -75,7 +67,12 @@ function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?
             if (!$packageSummary) {
                 throw new RuntimeException('No validated update package is currently staged.');
             }
-            corebb_upgrade_log($viewer, 'CoreBB recovery update started', 'update_started', 'Target version: ' . (string)($packageSummary['version'] ?? ''));
+            $hash = $packageSummary['zip_sha256'] ?? '';
+            if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)
+                || !is_string($_POST['package_sha256'] ?? null) || !hash_equals($hash, $_POST['package_sha256'])) {
+                throw new RuntimeException('The staged package changed. Reload and review it before applying.');
+            }
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery update started', 'update_started', 'Target version: ' . (string)($packageSummary['version'] ?? ''));
             $result = corebb_update_apply_package($packageSummary);
             $packageSummary = null;
             $preview = null;
@@ -84,7 +81,7 @@ function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?
                 . (int)($result['deleted_files'] ?? 0) . ' obsolete file(s), applied '
                 . (int)($result['migrations'] ?? 0) . ' migration(s), and cleared '
                 . (int)($result['cache_removed'] ?? 0) . ' cache item(s).';
-            corebb_upgrade_log($viewer, 'CoreBB recovery update completed', 'update_completed', 'Target version: ' . (string)($result['version'] ?? ''));
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery update completed', 'update_completed', 'Target version: ' . (string)($result['version'] ?? ''));
         } elseif ($action === 'clear_update_lock') {
             if ((string)($_POST['clear_lock_confirmed'] ?? '') !== '1') {
                 throw new RuntimeException('Confirm that the failed upgrade has been reviewed before clearing the upgrade lock.');
@@ -94,11 +91,11 @@ function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?
                 throw new RuntimeException('No upgrade lock exists.');
             }
             $disableMaintenance = (string)($_POST['disable_maintenance'] ?? '') === '1';
-            corebb_update_clear_upgrade_lock($disableMaintenance);
+            corebb_update_clear_upgrade_lock($disableMaintenance, (string)($_POST['lock_token'] ?? ''));
             $messages[] = $disableMaintenance
                 ? 'Upgrade lock cleared and maintenance mode disabled.'
                 : 'Upgrade lock cleared.';
-            corebb_upgrade_log(
+            corebb_adminlog_viewer(
                 $viewer,
                 'CoreBB recovery upgrade lock cleared',
                 'update_lock_cleared',
@@ -108,18 +105,23 @@ function corebb_upgrade_process_action(array $viewer, ?array &$packageSummary, ?
             if ((string)($_POST['disable_maintenance_confirmed'] ?? '') !== '1') {
                 throw new RuntimeException('Confirm that you want to disable maintenance mode.');
             }
-            corebb_update_set_maintenance_mode(false);
+            corebb_update_with_writer(static function () {
+                if (corebb_update_lock_status()['exists']) {
+                    throw new RuntimeException('Review the upgrade lock before disabling maintenance.');
+                }
+                corebb_update_set_maintenance_mode(false);
+            });
             $messages[] = 'Maintenance mode disabled.';
-            corebb_upgrade_log($viewer, 'CoreBB recovery maintenance mode disabled', 'update_maintenance_disabled');
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery maintenance mode disabled', 'update_maintenance_disabled');
         } else {
             throw new RuntimeException('Unknown upgrade recovery action.');
         }
     } catch (Throwable $e) {
         $errors[] = corebb_update_failure_recovery_message($e);
         if ($action === 'apply_package') {
-            corebb_upgrade_log($viewer, 'CoreBB recovery update failed', corebb_update_failure_action_type($e), $e->getMessage());
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery update failed', corebb_update_failure_action_type($e), $e->getMessage());
         } elseif ($action !== '') {
-            corebb_upgrade_log($viewer, 'CoreBB recovery action failed', 'update_recovery_failed', $e->getMessage());
+            corebb_adminlog_viewer($viewer, 'CoreBB recovery action failed', 'update_recovery_failed', $e->getMessage());
         }
     }
 
@@ -132,21 +134,41 @@ if (!corebb_load_logged_in_user()) {
 }
 
 $viewer = is_array($GLOBALS['userlogindata_a'] ?? null) ? $GLOBALS['userlogindata_a'] : [];
-if (!corebb_admin_can_access_admin($viewer) || (int)($viewer['accesslevel'] ?? 0) < 5 || !corebb_admin_can_access_tool($viewer, 'updates')) {
+if (empty($viewer['id']) || (int)($viewer['accesslevel'] ?? 0) < 5) {
     corebb_upgrade_deny('Full administrator access is required to use upgrade recovery.');
 }
 
-$packageSummary = corebb_update_last_package_summary();
+$recoveryUrl = corebb_public_join_base_path('/upgrade.php');
+$receiptKey = 'corebb_upgrade_recovery:' . (int)$viewer['id'];
+$packageSummary = null;
 $preview = null;
 $initialErrors = [];
-if ($packageSummary) {
+try {
+    $packageSummary = corebb_update_last_package_summary();
+    if (!$packageSummary && corebb_update_setting('last_update_package_summary', '') !== '') {
+        $initialErrors[] = 'The staged package review is unavailable. Stage the package again in Admin Updates.';
+    }
+} catch (Throwable $e) {
+    $initialErrors[] = 'The staged package review could not be read. Check private update storage.';
+}
+[$messages, $errors] = corebb_upgrade_process_action($viewer, $packageSummary, $preview);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $messages && !$errors) {
+    $_SESSION[$receiptKey] = $messages;
+    session_write_close();
+    header('Location: ' . $recoveryUrl, true, 303);
+    exit;
+}
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_SESSION[$receiptKey])) {
+    $messages = $_SESSION[$receiptKey];
+    unset($_SESSION[$receiptKey]);
+}
+if ($packageSummary && !$preview) {
     try {
         $preview = corebb_update_build_preview($packageSummary);
     } catch (Throwable $e) {
         $initialErrors[] = 'The staged update package could not be previewed: ' . $e->getMessage();
     }
 }
-[$messages, $errors] = corebb_upgrade_process_action($viewer, $packageSummary, $preview);
 $errors = array_merge($initialErrors, $errors);
 $status = corebb_update_status();
 $lock = corebb_update_lock_status();
@@ -228,20 +250,24 @@ if (!headers_sent()) {
                     <tr><th>Target Version</th><td><?php echo corebb_upgrade_h(($lock['target_version'] ?? '') !== '' ? $lock['target_version'] : 'Unknown'); ?></td></tr>
                     <tr><th>Started</th><td><?php echo corebb_upgrade_h($lock['created_label'] ?? 'Unknown'); ?></td></tr>
                     <tr><th>Age</th><td><?php echo corebb_upgrade_h($lock['age_label'] ?? 'Unknown'); ?></td></tr>
+                    <tr><th>Process ID</th><td><?php echo corebb_upgrade_h($lock['pid'] ?: 'Unknown'); ?></td></tr>
                     <tr><th>Lock Path</th><td><?php echo corebb_upgrade_h($lock['path'] ?? ''); ?></td></tr>
                 </tbody>
             </table>
-            <form method="post" action="/upgrade.php">
+            <?php if ($lock['other_instance']): ?>
+            <p>This lock belongs to another forum sharing this private directory. Review it on that installation.</p>
+            <?php else: ?><form method="post" action="/upgrade.php">
                 <?php echo $csrfField; ?>
                 <input type="hidden" name="action" value="clear_update_lock">
-                <label><input type="checkbox" name="clear_lock_confirmed" value="1"> I have reviewed the failed upgrade and want to clear this lock.</label>
-                <label><input type="checkbox" name="disable_maintenance" value="1" checked> Disable maintenance mode when clearing the lock.</label>
+                <input type="hidden" name="lock_token" value="<?php echo corebb_upgrade_h($lock['review_token']); ?>">
+                <label><input type="checkbox" name="clear_lock_confirmed" value="1"> I have verified that this installation's update process stopped and reviewed the interrupted upgrade.</label>
+                <label><input type="checkbox" name="disable_maintenance" value="1"> Also disable maintenance and reopen the forum.</label>
                 <button class="danger" type="submit">Clear Upgrade Lock</button>
-            </form>
+            </form><?php endif; ?>
         </div>
     <?php endif; ?>
 
-    <?php if ($maintenanceOn): ?>
+    <?php if ($maintenanceOn && empty($lock['exists'])): ?>
         <div class="panel">
             <h2>Maintenance Mode</h2>
             <div class="note warning">Maintenance mode is enabled. Disable it only after you have confirmed the forum state is safe.</div>
@@ -304,8 +330,9 @@ if (!headers_sent()) {
             <form method="post" action="/upgrade.php">
                 <?php echo $csrfField; ?>
                 <input type="hidden" name="action" value="apply_package">
+                <input type="hidden" name="package_sha256" value="<?php echo corebb_upgrade_h($packageSummary['zip_sha256'] ?? ''); ?>">
                 <label><input type="checkbox" name="backup_confirmed" value="1"> I have backed up the CoreBB files and database.</label>
-                <button class="danger" type="submit"<?php echo empty($preview['ok']) ? ' disabled' : ''; ?>>Apply Staged Upgrade</button>
+                <button class="danger" type="submit"<?php echo empty($preview['ok']) || !empty($lock['exists']) ? ' disabled' : ''; ?>>Apply Staged Upgrade</button>
                 <div class="help">This uses only the already validated staged package. It does not accept uploads or filesystem paths.</div>
             </form>
         </div>

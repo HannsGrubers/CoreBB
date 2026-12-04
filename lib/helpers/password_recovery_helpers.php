@@ -45,32 +45,6 @@ function corebb_password_recovery_ensure_schema(): void
 }
 
 /**
- * Return the current Unix timestamp for recovery expiry checks.
- *
- * Usage: keep token creation and validation time reads consistent.
- * Referenced by: pruning, rate limiting, token creation, and token status.
- *
- * @return int Current Unix timestamp.
- */
-function corebb_password_recovery_now(): int
-{
-    return time();
-}
-
-/**
- * Resolve the public base URL used in reset links.
- *
- * Usage: build absolute reset URLs for email messages.
- * Referenced by: corebb_password_recovery_url().
- *
- * @return string Public site base URL without a trailing slash.
- */
-function corebb_password_recovery_public_base_url(): string
-{
-    return corebb_mail_account_base_url();
-}
-
-/**
  * Build a public reset-password URL for one raw token.
  *
  * Usage: include the reset link in outbound recovery mail.
@@ -81,7 +55,7 @@ function corebb_password_recovery_public_base_url(): string
  */
 function corebb_password_recovery_url(string $token): string
 {
-    $base = corebb_password_recovery_public_base_url();
+    $base = corebb_mail_account_base_url();
     return $base === '' ? '' : $base . '/reset-password/?token=' . rawurlencode($token);
 }
 
@@ -147,7 +121,7 @@ function corebb_password_recovery_request_ip(): string
 function corebb_password_recovery_recent_request_exists(int $userId, int $seconds = 300): bool
 {
     corebb_password_recovery_ensure_schema();
-    $cutoff = date('Y-m-d H:i:s', corebb_password_recovery_now() - $seconds);
+    $cutoff = date('Y-m-d H:i:s', time() - $seconds);
     return db_exists('SELECT id FROM password_resets WHERE user_id = ? AND used_at IS NULL AND created_at >= ? LIMIT 1', [$userId, $cutoff]);
 }
 
@@ -163,7 +137,7 @@ function corebb_password_recovery_prune_old(): void
 {
     corebb_password_recovery_ensure_schema();
     db_run('DELETE FROM password_resets WHERE used_at IS NOT NULL AND used_at < DATE_SUB(NOW(), INTERVAL 7 DAY)');
-    db_run('DELETE FROM password_resets WHERE expires_at < ?', [corebb_password_recovery_now() - 86400]);
+    db_run('DELETE FROM password_resets WHERE expires_at < ?', [time() - 86400]);
 }
 
 /**
@@ -205,7 +179,7 @@ function corebb_password_recovery_verbose_status_enabled(): bool
         return false;
     }
 
-    $verbose = corebb_password_recovery_mail_config('COREBB_PASSWORD_RECOVERY_VERBOSE_STATUS', null);
+    $verbose = corebb_mail_config('COREBB_PASSWORD_RECOVERY_VERBOSE_STATUS', null);
     if ($verbose !== null) {
         return corebb_password_recovery_truthy($verbose);
     }
@@ -274,21 +248,6 @@ function corebb_password_recovery_return(array $result, array $statusRows): arra
 }
 
 /**
- * Read mail configuration through the shared mail helper.
- *
- * Usage: keep password recovery mail setup aligned with the rest of CoreBB.
- * Referenced by: recovery URL and mail diagnostic helpers.
- *
- * @param string $key Constant/environment variable name.
- * @param mixed $default Fallback value.
- * @return mixed Configured value or fallback.
- */
-function corebb_password_recovery_mail_config(string $key, $default = '')
-{
-    return corebb_mail_config($key, $default);
-}
-
-/**
  * Build password recovery mail diagnostics for staging/local troubleshooting.
  *
  * Usage: explain mail transport, redirect, debug-log, and SMTP configuration
@@ -311,7 +270,7 @@ function corebb_password_recovery_mail_diagnostics_rows(): array
     $disabled = corebb_mail_disabled();
     $redirect = corebb_mail_redirect_to();
     $debug = corebb_mail_debug_enabled();
-    $debugLog = (string)corebb_password_recovery_mail_config('COREBB_MAIL_DEBUG_LOG', __DIR__ . '/../logs/mail_debug.log');
+    $debugLog = (string)corebb_mail_config('COREBB_MAIL_DEBUG_LOG', __DIR__ . '/../logs/mail_debug.log');
 
     $rows[] = corebb_password_recovery_status_row('Mail disabled', $disabled ? 'yes' : 'no', 'COREBB_DISABLE_MAIL / COREBB_MAIL_DISABLED / disabled transport check.');
     $rows[] = corebb_password_recovery_status_row('Mail transport', $transport !== '' ? $transport : 'mail', 'COREBB_MAIL_TRANSPORT.');
@@ -319,12 +278,12 @@ function corebb_password_recovery_mail_diagnostics_rows(): array
     $rows[] = corebb_password_recovery_status_row('Mail debug log', $debug ? 'enabled' : 'off', $debug ? $debugLog : 'Set COREBB_MAIL_DEBUG true to write SMTP/PHP mail flow to a private log.');
 
     if ($transport === 'smtp') {
-        $host = (string)corebb_password_recovery_mail_config('COREBB_SMTP_HOST', '');
-        $port = (int)corebb_password_recovery_mail_config('COREBB_SMTP_PORT', 587);
-        $secureRaw = (string)corebb_password_recovery_mail_config('COREBB_SMTP_SECURE', 'tls');
+        $host = (string)corebb_mail_config('COREBB_SMTP_HOST', '');
+        $port = (int)corebb_mail_config('COREBB_SMTP_PORT', 587);
+        $secureRaw = (string)corebb_mail_config('COREBB_SMTP_SECURE', 'tls');
         $secure = corebb_mail_smtp_normalize_secure($secureRaw, $port);
-        $username = (string)corebb_password_recovery_mail_config('COREBB_SMTP_USERNAME', corebb_mail_from_address());
-        $password = (string)corebb_password_recovery_mail_config('COREBB_SMTP_PASSWORD', '');
+        $username = (string)corebb_mail_config('COREBB_SMTP_USERNAME', corebb_mail_from_address());
+        $password = (string)corebb_mail_config('COREBB_SMTP_PASSWORD', '');
 
         $rows[] = corebb_password_recovery_status_row('SMTP target', $host . ':' . $port, 'secure=' . ($secure !== '' ? $secure : 'plain') . ' (raw setting: ' . ($secureRaw !== '' ? $secureRaw : 'blank') . ')');
         $rows[] = corebb_password_recovery_status_row('SMTP username', $username !== '' ? 'configured' : 'missing', $username !== '' ? 'Username value is set; hidden from debug output.' : 'COREBB_SMTP_USERNAME is empty.');
@@ -385,8 +344,8 @@ function corebb_password_recovery_send_request(string $email): array
 
     $token = bin2hex(random_bytes(32));
     $tokenHash = hash('sha256', $token);
-    $expires = corebb_password_recovery_now() + 3600;
-    $created = date('Y-m-d H:i:s', corebb_password_recovery_now());
+    $expires = time() + 3600;
+    $created = date('Y-m-d H:i:s', time());
     $ip = corebb_password_recovery_request_ip();
 
     if (!db_begin()) {
@@ -499,7 +458,7 @@ function corebb_password_recovery_token_status(string $token): array
     if (!empty($row['used_at'])) {
         return ['valid' => false, 'row' => $row, 'message' => 'This password reset link has already been used.'];
     }
-    if ((int)($row['expires_at'] ?? 0) < corebb_password_recovery_now()) {
+    if ((int)($row['expires_at'] ?? 0) < time()) {
         return ['valid' => false, 'row' => $row, 'message' => 'This password reset link has expired.'];
     }
     return ['valid' => true, 'row' => $row, 'message' => 'Enter a new password for your account.'];
@@ -551,7 +510,7 @@ function corebb_password_recovery_complete(string $token, string $pass1, string 
         // Serialize password resets with a recovery-address change on the same account.
         $account = db_one('SELECT privemail FROM users WHERE id = ? FOR UPDATE', [$userId]);
         $active = db_one('SELECT email FROM password_resets WHERE id = ? AND user_id = ? AND token_hash = ?
-            AND used_at IS NULL AND expires_at > ? FOR UPDATE', [$resetId, $userId, $row['token_hash'], corebb_password_recovery_now()]);
+            AND used_at IS NULL AND expires_at > ? FOR UPDATE', [$resetId, $userId, $row['token_hash'], time()]);
         if (!$account || !$active || strcasecmp($active['email'], $account['privemail']) !== 0) {
             db_rollback();
             return ['ok' => false, 'message' => 'This password reset link is no longer valid.'];

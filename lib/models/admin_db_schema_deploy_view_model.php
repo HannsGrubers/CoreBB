@@ -15,7 +15,6 @@ require_once __DIR__ . '/../helpers/db_schema_deploy_helpers.php';
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -26,7 +25,6 @@ function corebb_admin_schema_deploy_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -38,7 +36,6 @@ function corebb_admin_schema_deploy_token_ok(array $post): bool
 
 /**
  * Usage: Build the empty form state for DB schema deployment.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -63,7 +60,6 @@ function corebb_admin_schema_deploy_default_form(): array
 
 /**
  * Usage: Rebuild DB schema deploy form state from submitted values.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return array Data prepared for the admin template or caller.
@@ -84,7 +80,6 @@ function corebb_admin_schema_deploy_form(array $post): array
 
 /**
  * Usage: Extract a prefixed database credential block from submitted values.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @param string $prefix Form field prefix.
@@ -103,7 +98,6 @@ function corebb_admin_schema_deploy_credentials(array $post, string $prefix): ar
 
 /**
  * Usage: Read an uploaded SQL file for schema deployment.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $files Uploaded files array from admin.php.
  * @param string $prefix Form field prefix.
@@ -132,7 +126,6 @@ function corebb_admin_schema_deploy_uploaded_sql(array $files, string $prefix): 
 
 /**
  * Usage: Load one schema source from database credentials or an uploaded SQL file.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $prefix Form field prefix.
  * @param string $label Display label.
@@ -178,7 +171,6 @@ function corebb_admin_schema_deploy_load_source(string $prefix, string $label, a
 
 /**
  * Usage: Build and process the db schema deploy admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.

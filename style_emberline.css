@@ -767,3 +767,8 @@ body.wb-vn-eol.wb-emberline ::selection {
         padding: 11px;
     }
 }
+
+body.wb-emberline .wb-category-forest { --branch-rule: var(--ember-line-2); }
+body.wb-emberline .wb-category-children { margin-block-end: .4rem; }
+body.wb-vn-eol.wb-emberline .BoardColumn.wb-subcategory-heading { padding: 0 !important; }
+body.wb-emberline .wb-subcategory-heading a:any-link { padding-block: .3rem; }

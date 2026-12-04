@@ -24,19 +24,7 @@ require_once __DIR__ . '/../helpers/pagination_helpers.php';
 const COREBB_ADMIN_ACTION_LOG_PER_PAGE = 25;
 
 /**
- * Usage: Ensure required database structures exist before this admin page runs.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @return void No return value.
- */
-function corebb_action_log_ensure_schema(): void
-{
-    corebb_adminlogs_ensure_schema();
-}
-
-/**
  * Usage: Read and sanitize one action-log filter value.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $request Query/request values from admin.php.
  * @param string $key Request or filter key.
@@ -53,7 +41,6 @@ function corebb_action_log_filter_value(array $request, string $key, string $fal
 
 /**
  * Usage: Build the SQL fragment for an admin query.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param array $params SQL parameter list, appended by reference when needed.
@@ -94,7 +81,6 @@ function corebb_action_log_build_where(array $filters, array &$params): string
 
 /**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @return int Numeric result for the caller.
@@ -113,7 +99,6 @@ function corebb_action_log_count(array $filters): ?int
 
 /**
  * Usage: Fetch one paged set of admin-log rows with filters applied.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param int $page Current page number.
@@ -171,7 +156,6 @@ function corebb_action_log_fetch(array $filters, int $page, int $perPage): array
 
 /**
  * Usage: Build an admin URL or query string.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $filters List filter values.
  * @param int $page Current page number.
@@ -191,7 +175,6 @@ function corebb_action_log_page_url(array $filters, ?int $page = null): string
 
 /**
  * Usage: Build and process the action log admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.
@@ -203,7 +186,7 @@ function corebb_admin_action_log_model(array $viewer, array $request, array $pos
     if (corebb_admin_viewer_id($viewer) <= 0 || !corebb_admin_can_access_tool($viewer,'action_log')) {
         return ['errors'=>['You do not have access to the Admin Action Log.']];
     }
-    corebb_action_log_ensure_schema();
+    corebb_adminlogs_ensure_schema();
     $filters = [
         'susername' => corebb_action_log_filter_value($request, 'susername', 'username'),
         'ip' => corebb_action_log_filter_value($request, 'ip', 'ipaddress'),

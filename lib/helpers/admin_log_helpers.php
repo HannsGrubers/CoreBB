@@ -5,19 +5,6 @@
  +-------------------------------------------------------*/
 
 /**
- * Usage: Run a scalar COUNT-style query for admin-log schema checks.
- * Referenced by: adminlogs table, column, key, and index detection helpers.
- *
- * @param string $sql SQL returning a scalar numeric value.
- * @param array<int, mixed> $params Bound query parameters.
- * @return int Scalar result cast to an integer.
- */
-function corebb_adminlogs_scalar_count(string $sql, array $params = []): int
-{
-    return (int)db_value($sql, $params, 0);
-}
-
-/**
  * Usage: Check whether the adminlogs table exists.
  * Referenced by: corebb_adminlogs_ensure_schema().
  *
@@ -25,7 +12,7 @@ function corebb_adminlogs_scalar_count(string $sql, array $params = []): int
  */
 function corebb_adminlogs_table_exists(): bool
 {
-    $count = corebb_adminlogs_scalar_count(
+    $count = db_count_sql(
         'SELECT COUNT(*) AS c FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
         ['adminlogs']
     );
@@ -51,7 +38,7 @@ function corebb_adminlogs_column_exists(string $column): bool
         return false;
     }
 
-    $count = corebb_adminlogs_scalar_count(
+    $count = db_count_sql(
         'SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
         ['adminlogs', $column]
     );
@@ -72,7 +59,7 @@ function corebb_adminlogs_column_exists(string $column): bool
  */
 function corebb_adminlogs_primary_key_exists(): bool
 {
-    return corebb_adminlogs_scalar_count(
+    return db_count_sql(
         "SELECT COUNT(*) AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'adminlogs' AND INDEX_NAME = 'PRIMARY'"
     ) > 0;
 }
@@ -90,7 +77,7 @@ function corebb_adminlogs_index_exists(string $index): bool
     if ($index === '') {
         return false;
     }
-    return corebb_adminlogs_scalar_count(
+    return db_count_sql(
         'SELECT COUNT(*) AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
         ['adminlogs', $index]
     ) > 0;
@@ -411,7 +398,6 @@ function corebb_adminlog_entry($userid, $userlevel, $action, $actionType = '', $
 
 /**
  * Usage: Build the actor display model for a dashboard log row.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $row Database row being normalized for display.
  * @return array Data prepared for the admin template or caller.
@@ -450,7 +436,6 @@ function corebb_adminlog_display_actor(array $row): array
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -477,7 +462,6 @@ function corebb_adminlog_display_date(string $value): string
 
 /**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $row Database row being normalized for display.
  * @return array Data prepared for the admin template or caller.

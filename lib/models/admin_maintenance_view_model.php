@@ -23,7 +23,6 @@ require_once __DIR__ . '/../helpers/performance_helpers.php';
 
 /**
  * Usage: Build and process the maintenance admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

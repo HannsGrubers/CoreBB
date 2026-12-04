@@ -22,20 +22,7 @@ require_once __DIR__ . '/../helpers/pm_helpers.php';
 require_once __DIR__ . '/../helpers/pagination_helpers.php';
 
 /**
- * Usage: Escape private-message moderation text for display.
- * Referenced by: admin route handlers and helper chains in this file.
- *
- * @param mixed $value Raw value to normalize.
- * @return string Normalized or display-ready string.
- */
-function corebb_pm_mod_h($value): string
-{
-    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
-/**
  * Usage: Normalize input before it is displayed or saved.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @param int $maxBytes Maximum bytes to keep.
@@ -52,7 +39,6 @@ function corebb_pm_mod_limit_text(string $value, int $maxBytes): string
 
 /**
  * Usage: Write an audit entry for this admin workflow.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param string $action Human-readable action message.
@@ -69,7 +55,6 @@ function corebb_pm_mod_log(array $viewer, string $action, string $type = 'pm_mod
 
 /**
  * Usage: Load a PM participant access level.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $userId User id.
  * @return int Numeric result for the caller.
@@ -84,7 +69,6 @@ function corebb_pm_mod_user_level(int $userId): int
 
 /**
  * Usage: Check whether this admin action is allowed.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $pm Private-message row.
@@ -110,7 +94,6 @@ function corebb_pm_mod_can_act_on_pm(array $viewer, array $pm): array
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $reportId Private-message report id.
  * @return array|false Data row when found, otherwise false.
@@ -146,7 +129,6 @@ function corebb_pm_mod_fetch_report(int $reportId): array|false
 
 /**
  * Usage: Fetch the row used by this admin action.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $pmId Private-message id.
  * @return array|false Data row when found, otherwise false.
@@ -176,7 +158,6 @@ function corebb_pm_mod_fetch_pm(int $pmId): array|false
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $report Report as reviewed, including the PM and its participants.
  * @param int $viewerId Viewer user id.
@@ -195,7 +176,6 @@ function corebb_pm_mod_close_report(array $report, int $viewerId, string $status
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $pmId Private-message id.
  * @param array $viewer Current admin user row.
@@ -249,7 +229,6 @@ function corebb_pm_mod_soft_delete_pm(int $pmId, array $viewer, string $reason =
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $pmId Private-message id.
  * @param array $viewer Current admin user row.
@@ -291,7 +270,6 @@ function corebb_pm_report_outcome(string $status): string
 
 /**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return int Numeric result for the caller.
  */
@@ -303,7 +281,6 @@ function corebb_pm_reports_new_count(): int
 
 /**
  * Usage: Build and process the pm reports admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.
@@ -397,7 +374,6 @@ function corebb_admin_pm_reports_model(array $viewer, array $get, array $post): 
 
 /**
  * Usage: Build and process the pm history admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $get Query parameters from admin.php.

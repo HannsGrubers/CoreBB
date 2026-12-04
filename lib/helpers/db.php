@@ -488,23 +488,6 @@ function db_column($query, array $params = [], $link = null): array
 }
 
 /**
- * Legacy scalar alias around db_value().
- *
- * Usage: preserve old call sites while routing through the PDO helper layer.
- * Referenced by: legacy compatibility code.
- *
- * @param mixed $query SQL query.
- * @param mixed $default Default value.
- * @param array<int|string, mixed> $params Bound parameters.
- * @param mixed $link Optional PDO connection.
- * @return mixed Scalar query value or default.
- */
-function db_scalar($query, $default = false, array $params = [], $link = null)
-{
-    return db_value($query, $params, $default, $link);
-}
-
-/**
  * Return an integer scalar count query.
  *
  * Usage: concise COUNT(*) wrapper for view models and performance helpers.

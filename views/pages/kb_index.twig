@@ -1,4 +1,5 @@
 <main aria-labelledby="kb-board-heading">
+    {% include 'partials/sub_boards.twig' %}
     <table class="wb-table wb-w-full wb-cellspace-1 wb-cellpad-3">
         <tr><td class="BoardColumn"><h1 id="kb-board-heading" class="wb-kb-heading">{{ model.boardName }}</h1></td></tr>
         {% if model.boardDescription %}<tr><td class="BoardRowB">{{ model.boardDescription }}</td></tr>{% endif %}

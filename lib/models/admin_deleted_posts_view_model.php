@@ -25,7 +25,6 @@ require_once __DIR__ . '/admin_user_tools_view_model.php';
 
 /**
  * Usage: Return the form token for this admin page.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -36,7 +35,6 @@ function corebb_deleted_posts_token(): string
 
 /**
  * Usage: Validate the form token before accepting an admin mutation.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $post Posted form data from admin.php.
  * @return bool True when the check passes or mutation succeeds.
@@ -48,7 +46,6 @@ function corebb_deleted_posts_token_ok(array $post): bool
 
 /**
  * Usage: Check whether this admin action is allowed.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $row Database row being normalized for display.
@@ -64,7 +61,7 @@ function corebb_deleted_posts_can_modify(array $viewer, array $row): string
     if ($viewerLevel < 3) {
         return 'Moderator access is required.';
     }
-    if (!corebb_secure_archive_user_can_write_board_row($row, $viewerLevel)) {
+    if (!corebb_secure_archive_user_can_write_board_row(['id'=>$row['boardid']] + $row, $viewerLevel)) {
         return corebb_secure_archive_denied_message();
     }
     if ($viewerId > 0 && $authorId > 0 && $viewerId === $authorId) {

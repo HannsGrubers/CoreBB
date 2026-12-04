@@ -327,8 +327,6 @@ function corebb_google_touch_identity(string $subject, array $identity): void
  */
 function corebb_google_login_user(array $user): string
 {
-    global $CookieDomain;
-
     $userId = (int)($user['id'] ?? 0);
     $username = (string)($user['username'] ?? '');
     if ($userId <= 0 || $username === '') {
@@ -338,16 +336,7 @@ function corebb_google_login_user(array $user): string
         return '/login/?msg=' . urlencode('Archived user identities cannot log in.');
     }
 
-    $expiresAt = time() + 2592000;
-    $loginToken = corebb_auth_create_login_token($userId, $expiresAt);
-    $cookie = corebb_security_sign_login_cookie([
-        'userid' => $userId,
-        'username' => $username,
-        'selector' => $loginToken['selector'],
-        'token' => $loginToken['token'],
-        'expiretime' => $expiresAt,
-    ]);
-    if (!corebb_security_set_cookie('BoardCookieV3', serialize($cookie), $expiresAt, '/', $CookieDomain ?: '')) {
+    if (!corebb_auth_issue_login_cookie($userId, $username, time() + 2592000)) {
         return '/login/?msg=' . urlencode('Unable to set login cookie. Please check your browser cookie settings.');
     }
     if (session_status() === PHP_SESSION_ACTIVE) {

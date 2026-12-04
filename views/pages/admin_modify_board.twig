@@ -1,7 +1,6 @@
 {% include 'partials/admin_messages.twig' with {messages: model.messages|default([])} only %}
 {% set board = model.board|default(null) %}
 {% set method = model.method|default('view') %}
-{% set categories = model.categories|default([]) %}
 {% set secureLocked = board and board.effective_secure_archive|default(0) and not board.can_modify_secure_archive|default(0) %}
 
 <div class="admin-overview admin-settings board-dir-form">
@@ -47,12 +46,7 @@
                         <label for="corebbBoardName">Board Name</label>
                         <input id="corebbBoardName" name="newboardname" type="text" value="{{ board.name|default('') }}" size="50"{% if secureLocked %} disabled{% endif %}>
 
-                        <label for="corebbBoardCategory">Category</label>
-                        <select id="corebbBoardCategory" name="categoryid"{% if secureLocked %} disabled{% endif %}>
-                            {% for category in categories %}
-                                <option value="{{ category.id|default(0) }}"{% if board.categoryid|default(0) == category.id|default(0) %} selected{% endif %}>{{ category.name|default('') }}</option>
-                            {% endfor %}
-                        </select>
+                        {% include 'partials/admin_board_parent.twig' with {model:model, editing:board.id|default(0), locked:secureLocked|default(false)} only %}
 
                         <label for="corebbBoardType">Board type</label>
                         <select id="corebbBoardType" name="board_type" {% if secureLocked %}disabled{% endif %}>
@@ -94,7 +88,7 @@
             <div class="corebb-board-access-page">
                 <div class="corebb-board-access-note{% if board.effective_private|default(0) %} is-private{% else %} is-public{% endif %}">
                     {% if board.effective_private|default(0) %}
-                        This board is private because {% if board.private|default(0) %}the board itself is private{% else %}its category is private{% endif %}. Invited users can see this board only; other boards in the same private category stay hidden unless separately invited.
+                        {% if board.private %}This board has its own invite list.{% else %}This board inherits private access from its branch.{% endif %} Members need access to each private parent. Public sub-boards inherit access from this board.
                     {% else %}
                         This board is currently public. You can still prepare an invite list before making it private.
                     {% endif %}

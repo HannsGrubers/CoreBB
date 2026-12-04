@@ -23,7 +23,8 @@
 
         <div class="corebb-admin-modern-note{% if model.board_count|default(0) > 0 %} is-muted{% else %} is-danger{% endif %}">
             Delete category <strong>{{ category.name|default('') }}</strong>?
-            {% if model.board_count|default(0) > 0 %}
+            {% if model.has_subcategories %}Move this category’s subcategories before deleting it.
+            {% elseif model.board_count|default(0) > 0 %}
                 This category still contains {{ model.board_count|default(0)|number_format }} board(s). Move or delete those boards first.
             {% else %}
                 This only removes the empty category. It does not touch any boards or posts.
@@ -31,7 +32,7 @@
         </div>
 
         <div class="corebb-admin-modern-panel">
-            {% if model.board_count|default(0) > 0 %}
+            {% if model.has_subcategories or model.board_count|default(0) > 0 %}
                 <a href="{{ url('/admin/') }}?act=manageboards">Return to Manage Boards</a>
             {% else %}
                 <form class="admin-settings-form" method="post" action="{{ url('/admin/') }}?act=delete_category&amp;id={{ category.id|default(0) }}&amp;method=delete">

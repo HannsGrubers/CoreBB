@@ -25,7 +25,6 @@ const COREBB_ADMIN_LATEST_USERS_PER_PAGE = 50;
 
 /**
  * Usage: Format a stored value for admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $value Raw value to normalize.
  * @return string Normalized or display-ready string.
@@ -63,7 +62,6 @@ function corebb_admin_latest_users_state_sql(): string
 
 /**
  * Usage: Build the SQL fragment for an admin query.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -95,7 +93,6 @@ function corebb_admin_latest_users_archive_where(): array
 
 /**
  * Usage: Build the optional SELECT fragment for latest-user columns.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return string Normalized or display-ready string.
  */
@@ -130,7 +127,6 @@ function corebb_admin_latest_users_optional_select(bool $includeIp): string
 
 /**
  * Usage: Build a compact display summary for Twig.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $row Database row being normalized for display.
  * @return array Data prepared for the admin template or caller.
@@ -164,7 +160,6 @@ function corebb_admin_latest_users_summary(array $row): array
 
 /**
  * Usage: Build and process the latest users admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

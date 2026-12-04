@@ -192,12 +192,24 @@
     }
 
     async function renderIndex() {
-        const data = await api('index');
+        const categoryId = Number(param('id', 0));
+        const data = await api(categoryId > 0 ? 'index?category_id=' + categoryId : 'index');
         const favorites = (data.favorites || []).map(forumItem).join('');
-        const categories = (data.categories || []).map((category) => `
-            <h2 class="section-title">${esc(category.name)}</h2>
-            ${(category.forums || []).map(forumItem).join('') || '<div class="notice">No visible boards.</div>'}
-        `).join('');
+        const children = new Map();
+        for (const category of data.categories || []) {
+            const parent = Number(category.parentId || 0);
+            if (!children.has(parent)) children.set(parent, []);
+            children.get(parent).push(category);
+        }
+        function categorySection(category) {
+            const nested = children.get(Number(category.id)) || [];
+            return `<section aria-label="${esc(category.name)}">
+                <h2 class="section-title">${esc(category.name)}</h2>
+                ${category.isOpen ? (category.forums || []).map(forumItem).join('') : `<button class="button" data-go="index" data-id="${Number(category.id)}">Browse category</button>`}
+                ${nested.length ? '<div class="subcategories">' + nested.map(categorySection).join('') + '</div>' : ''}
+            </section>`;
+        }
+        const categories = (children.get(0) || []).map(categorySection).join('');
         app.innerHTML = `
             ${favorites ? '<h2 class="section-title">Favorites</h2>' + favorites : ''}
             ${categories || '<div class="notice">No boards are visible.</div>'}
@@ -207,7 +219,7 @@
     function forumItem(forum) {
         return `
             <button type="button" class="item" data-go="board" data-id="${Number(forum.id || 0)}">
-                <span class="item-title">${esc(forum.name)}</span>
+                <span class="item-title">${forum.depth ? '↳ ' : ''}${esc(forum.name)}</span>
                 <span>${esc(forum.description)}</span>
                 <span class="meta">
                     <span>${Number(forum.topicCount || 0)} topics</span>
@@ -228,6 +240,7 @@
         app.innerHTML = `
             <h1 class="section-title">${esc(data.name)}</h1>
             ${data.description ? `<div class="notice">${esc(data.description)}</div>` : ''}
+            ${data.subBoards?.length ? '<h2 class="section-title">Sub-boards</h2>' + data.subBoards.map(board => `<button class="item" data-go="board" data-id="${Number(board.id)}">${esc(board.name)}</button>`).join('') : ''}
             ${(data.topics || []).map(topicItem).join('') || '<div class="notice">No topics found.</div>'}
             <div class="bottom-page-label">Page ${currentPage} of ${totalPages}</div>
             <div class="board-bottom-controls">
@@ -399,6 +412,15 @@
             <form data-form="login">
                 <div class="form-row"><label class="label">Username</label><input name="username" autocomplete="username" required></div>
                 <div class="form-row"><label class="label">Password</label><input name="password" type="password" autocomplete="current-password" required></div>
+                <div class="form-row"><label class="label" for="login-expiry">Prompt for password</label>
+                    <select name="expiry" id="login-expiry">
+                        <option value="never">Never</option>
+                        <option value="31536000">Every year</option>
+                        <option value="2592000">Every 30 days</option>
+                        <option value="604800">Every week</option>
+                        <option value="86400" selected>Every 24 hours</option>
+                        <option value="3600">Every hour</option>
+                    </select></div>
                 <div class="toolbar"><button class="button primary" type="submit">Login</button></div>
             </form>
         `;

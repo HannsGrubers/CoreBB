@@ -11,39 +11,39 @@
     </header>
     {% include 'partials/admin_messages.twig' with {messages:model.messages|default([]),errors:model.errors|default([])} only %}
     {% for category in model.categories %}
-    <section class="board-dir-group" aria-labelledby="category-name-{{ category.id }}">
+    <section class="board-dir-group"{% if category.depth %} style="margin-inline-start:{{ min(category.depth,4)*12 }}px"{% endif %} aria-labelledby="category-name-{{ category.id }}">
         <header class="board-dir-row board-dir-category" id="category-{{ category.id }}" tabindex="-1">
             {{ _self.moves(category, 'category') }}
             <div class="board-dir-title">
-                <h2 id="category-name-{{ category.id }}">{{ category.name }}</h2>
-                <p>{{ category.board_count|number_format }} {{ category.board_count == 1 ? 'board' : 'boards' }}{% if category.private %} · Private category{% endif %}{% if category.secure_archive %} · Secure archive{% endif %}{% if category.default_open %} · Default open{% endif %}</p>
+                <h2 id="category-name-{{ category.id }}">{{ category.path_name }}</h2>
+                <p>{{ category.board_count|number_format }} {{ category.board_count == 1 ? 'board' : 'boards' }}{% if category.private %} · Private category{% endif %}{% if category.effective_secure_archive %} · Secure archive{% endif %}{% if category.default_open %} · Default open{% endif %}</p>
             </div>
             {{ _self.counts(category.topic_total, category.post_total) }}
             <div class="board-dir-links">
-                {% if category.can_add_board %}<a class="board-dir-add" href="{{ url('/admin/?act=addboard&catid=' ~ category.id) }}">Add board</a>{% endif %}
+                {% if category.can_add_board %}<a class="board-dir-add" href="{{ url('/admin/?act=addboard&catid=' ~ category.id) }}">Add board</a> <a href="{{ url('/admin/?act=add_category&parent_id=' ~ category.id) }}">Add subcategory</a>{% endif %}
                 {% if not category.missing|default(false) %}
-                    <a href="{{ url('/admin/?act=manageboards_cat&id=' ~ category.id) }}">{{ category.can_delete ? 'Edit category' : 'View category' }}</a>
+                    <a href="{{ url('/admin/?act=manageboards_cat&id=' ~ category.id) }}">{{ category.can_add_board ? 'Edit category' : 'View category' }}</a>
                 {% endif %}
                 {% if category.can_delete %}<a class="board-dir-delete" href="{{ url('/admin/?act=delete_category&id=' ~ category.id) }}">Delete</a>{% endif %}
             </div>
         </header>
         <ol class="board-dir-list" aria-labelledby="category-name-{{ category.id }}">
             {% for board in category.boards %}
-            <li class="board-dir-row board-dir-board" id="board-{{ board.id }}" tabindex="-1">
+            <li class="board-dir-row board-dir-board"{% if board.depth %} style="margin-inline-start:{{ min(board.depth,4)*12 }}px"{% endif %} id="board-{{ board.id }}" tabindex="-1">
                 {{ _self.moves(board, 'board') }}
                 <div class="board-dir-title">
                     <h3><a href="{{ board.url }}">{{ board.name }}</a> <small>#{{ board.id }}</small></h3>
                     {% if board.description|trim %}<p>{{ board.description }}</p>{% endif %}
                     <div class="board-dir-meta">
                         {% if board.effective_secure_archive %}<span>Read-only archive</span>{% endif %}
-                        {% if board.private %}<span>Private board</span>{% elseif board.effective_private %}<span>Private category</span>{% elseif not board.effective_secure_archive %}<span>Public</span>{% endif %}
+                        {% if board.private %}<span>Private board</span>{% elseif board.effective_private %}<span>Inherited privacy</span>{% elseif not board.effective_secure_archive %}<span>Public</span>{% endif %}
                         {% if board.board_type == 'knowledge_base' %}<span>Knowledge Base</span>{% endif %}
                     </div>
                 </div>
                 {{ _self.counts(board.topiccount, board.postcount) }}
                 <div class="board-dir-links">
                     <a href="{{ url('/admin/?act=modifyboard&id=' ~ board.id ~ '&method=edit') }}">{{ board.can_manage_access ? 'Edit details' : 'View details' }}</a>
-                    {% if board.can_manage_access %}<a href="{{ url('/admin/?act=modifyboard&id=' ~ board.id ~ '&method=access') }}">Access</a>{% endif %}
+                    {% if board.can_manage_access %}<a href="{{ url('/admin/?act=addboard&catid=' ~ category.id ~ '&parent_id=' ~ board.id) }}">Add sub-board</a> <a href="{{ url('/admin/?act=modifyboard&id=' ~ board.id ~ '&method=access') }}">Access</a>{% endif %}
                     {% if model.can_view_stats %}<a href="{{ url('/admin/?act=forum_statistics&boardid=' ~ board.id) }}">Stats</a>{% endif %}
                     {% if board.can_delete %}<a class="board-dir-delete" href="{{ url('/admin/?act=modifyboard&id=' ~ board.id ~ '&method=delete') }}">Delete</a>{% endif %}
                 </div>

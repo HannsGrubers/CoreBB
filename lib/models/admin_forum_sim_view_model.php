@@ -28,7 +28,6 @@ require_once __DIR__ . '/../helpers/poll_helpers.php';
 
 /**
  * Usage: Return a random integer inside the requested bounds.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $min Minimum value.
  * @param int $max Maximum value.
@@ -48,7 +47,6 @@ function corebb_forum_sim_rand_int(int $min, int $max): int
 
 /**
  * Usage: Resolve a percentage chance roll.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $percent Chance percentage.
  * @return bool True when the check passes or mutation succeeds.
@@ -60,7 +58,6 @@ function corebb_forum_sim_chance(int $percent): bool
 
 /**
  * Usage: Assign activity and voting personas to simulated users.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $users Simulator user rows.
  * @return array Data prepared for the admin template or caller.
@@ -98,7 +95,6 @@ function corebb_forum_sim_apply_personas(array $users): array
 
 /**
  * Usage: Pick one row using a weighted field.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $rows Weighted row list.
  * @param string $weightKey Weight field name.
@@ -131,7 +127,6 @@ function corebb_forum_sim_weighted_pick(array $rows, string $weightKey, int $fal
 
 /**
  * Usage: Count records for the admin display.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $maxReplies Maximum reply count.
  * @return int Numeric result for the caller.
@@ -156,7 +151,6 @@ function corebb_forum_sim_reply_count(int $maxReplies): int
 
 /**
  * Usage: Build a quoted column reference when a simulator column exists.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $columns Existing columns keyed by column name.
  * @param string $alias SQL table alias.
@@ -173,7 +167,6 @@ function corebb_forum_sim_column_sql(array $columns, string $alias, string $colu
 
 /**
  * Usage: Build SQL conditions that exclude archive/imported rows.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $alias SQL table alias.
  * @param array $columns Existing columns keyed by column name.
@@ -195,7 +188,6 @@ function corebb_forum_sim_non_archive_conditions(string $alias, array $columns):
 
 /**
  * Usage: Fetch boards that may receive simulator content.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @return array Data prepared for the admin template or caller.
  */
@@ -204,6 +196,11 @@ function corebb_forum_sim_available_boards(): array
     $forumColumns = corebb_admin_table_columns('forums');
     $categoryColumns = corebb_admin_table_columns('boards');
     $where = ['f.id > 0'];
+    $tree = corebb_tree_graph();
+    if ($tree) {
+        $eligible = array_keys(array_filter($tree['access'] ?? [], static fn($rule) => !$rule['archive'] && !$rule['required'] && !$rule['invalid']));
+        $where[] = $eligible ? 'f.id IN (' . implode(',',array_map('intval',$eligible)) . ')' : '0=1';
+    }
     $where = array_merge($where, corebb_forum_sim_non_archive_conditions('f', $forumColumns));
     $where = array_merge($where, corebb_forum_sim_non_archive_conditions('b', $categoryColumns));
     if (isset($forumColumns['private'])) {
@@ -230,7 +227,6 @@ function corebb_forum_sim_available_boards(): array
 
 /**
  * Usage: Restrict simulator boards to the selected board when requested.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $boards Board rows to filter.
  * @param int $targetBoardId Target board id.
@@ -248,7 +244,6 @@ function corebb_forum_sim_filter_target_boards(array $boards, int $targetBoardId
 
 /**
  * Usage: Insert a simulator row and return its id.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $table Database table name.
  * @param array $values Column values keyed by database field.
@@ -272,7 +267,6 @@ function corebb_forum_sim_insert_row(string $table, array $values): int
 
 /**
  * Usage: Create one simulator user account.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $username Username value.
  * @param int $level Access level assigned to the generated user.
@@ -328,7 +322,6 @@ function corebb_forum_sim_create_user(string $username, int $level, string $runI
 
 /**
  * Usage: Trim a generated post body for use as a quote.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param string $body Message body.
  * @return string Normalized or display-ready string.
@@ -348,7 +341,6 @@ function corebb_forum_sim_quote_excerpt(string $body): string
 
 /**
  * Usage: Generate a BBCode-heavy simulator post body.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $seed Deterministic content seed.
  * @param array $quotePool Available quote source rows.
@@ -402,7 +394,6 @@ function corebb_forum_sim_bbcode_body(int $seed, array $quotePool = [], int $quo
 
 /**
  * Usage: Create a VN-style timestamp pair from an offset.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $offset Timestamp offset.
  * @return array Data prepared for the admin template or caller.
@@ -414,7 +405,6 @@ function corebb_forum_sim_timestamp(int $offset): array
 
 /**
  * Usage: Create a VN-style timestamp pair from Unix time.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $unix Unix timestamp.
  * @return array Data prepared for the admin template or caller.
@@ -430,7 +420,6 @@ function corebb_forum_sim_timestamp_from_unix(int $unix): array
 
 /**
  * Usage: Spread simulator timestamps across a configured time window.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $index Zero-based index.
  * @param int $total Total item count.
@@ -451,7 +440,6 @@ function corebb_forum_sim_spread_timestamp(int $index, int $total, int $startUni
 
 /**
  * Usage: Place a simulator registration date inside the configured span.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $index Zero-based index.
  * @param int $total Total item count.
@@ -468,7 +456,6 @@ function corebb_forum_sim_registration_timestamp(int $index, int $total, int $re
 
 /**
  * Usage: Create generated poll text and options.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $seed Deterministic content seed.
  * @return array Data prepared for the admin template or caller.
@@ -493,7 +480,6 @@ function corebb_forum_sim_poll_payload(int $seed): array
 
 /**
  * Usage: Create a generated poll and assign simulated votes.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $topicId Topic id.
  * @param int $creatorId Poll creator user id.
@@ -565,7 +551,6 @@ function corebb_forum_sim_create_poll_with_votes(int $topicId, int $creatorId, a
 
 /**
  * Usage: Build SQL placeholders for an id list.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $ids ID list.
  * @return string Normalized or display-ready string.
@@ -697,7 +682,6 @@ function corebb_forum_sim_wipe(): array
 
 /**
  * Usage: Create one simulator topic and starter post.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $board Board row.
  * @param array $author Post author row.
@@ -764,7 +748,6 @@ function corebb_forum_sim_create_topic(array $board, array $author, string $titl
 
 /**
  * Usage: Create one simulator reply.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param int $topicId Topic id.
  * @param int $boardId Board id.
@@ -816,7 +799,6 @@ function corebb_forum_sim_create_reply(int $topicId, int $boardId, array $author
 
 /**
  * Usage: Apply the requested admin change and return its result state.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $modUsers Moderator simulator users.
  * @param array $postIds Post id list.
@@ -870,7 +852,6 @@ function corebb_forum_sim_perform_mod_actions(array $modUsers, array $postIds, a
 
 /**
  * Usage: Run the full forum simulator job.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $settings Simulator settings.
@@ -1022,7 +1003,6 @@ function corebb_forum_sim_run(array $viewer, array $settings): array
 
 /**
  * Usage: Build and process the forum sim admin page model.
- * Referenced by: admin route handlers and helper chains in this file.
  *
  * @param array $viewer Current admin user row.
  * @param array $request Query/request values from admin.php.

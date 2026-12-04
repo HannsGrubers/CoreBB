@@ -59,21 +59,6 @@ function corebb_mod_identifier(string $identifier): string
 }
 
 /**
- * Resolve the current client IP using the shared security helper.
- *
- * Usage: store moderator/reporting IP metadata without duplicating request
- * parsing rules.
- * Referenced by: post creation, contact-moderators, and mod-request flows.
- *
- * @return string Client IP capped to the database field length.
- */
-function corebb_mod_current_ip(): string
-{
-    $ip = corebb_security_client_ip();
-    return substr($ip, 0, 255);
-}
-
-/**
  * Check whether the current session has moderator-level access.
  *
  * Usage: gate moderator controller actions and API moderation endpoints.
@@ -260,21 +245,6 @@ function corebb_mod_ensure_schema(): void
 }
 
 /**
- * Fetch one database row for moderation helpers.
- *
- * Usage: keep single-row moderation reads routed through the shared DB wrapper.
- * Referenced by: post, topic, user, and count refresh helpers in this file.
- *
- * @param string $sql Parameterized SQL query.
- * @param array<int, mixed> $params Query parameters.
- * @return array<string, mixed>|false Row data or false when no row matched.
- */
-function corebb_mod_fetch_one(string $sql, array $params = []): array|false
-{
-    return db_one($sql, $params);
-}
-
-/**
  * Return the current moderation timestamp.
  *
  * Usage: stamp delete/restore/ban records consistently.
@@ -428,7 +398,7 @@ function corebb_mod_get_post(int $postId, bool $includeDeleted = false): array|f
     if (!$includeDeleted) {
         $where .= ' AND is_deleted = 0';
     }
-    return corebb_mod_fetch_one(
+    return db_one(
         'SELECT id, posterid, author, title, body, threadid, boardid, ptd, posttime, posttimeraw, postip, wasedited, editedby, editdate, editcount, is_deleted, deleted_at, deleted_by, delete_reason FROM posts WHERE ' . $where . ' LIMIT 1',
         [$postId]
     );
@@ -545,7 +515,7 @@ function corebb_mod_get_topic(int $topicId, bool $includeDeleted = false): array
     if (!$includeDeleted) {
         $where .= ' AND is_deleted = 0';
     }
-    return corebb_mod_fetch_one(
+    return db_one(
         'SELECT id, boardid, title, body, posterid, lastpost, time, now, sticky, locked, replycount, postcount, is_deleted, deleted_at, deleted_by, delete_reason FROM topics WHERE ' . $where . ' LIMIT 1',
         [$topicId]
     );
@@ -562,7 +532,7 @@ function corebb_mod_get_topic(int $topicId, bool $includeDeleted = false): array
  */
 function corebb_mod_get_user(int $userId): array|false
 {
-    return corebb_mod_fetch_one(
+    return db_one(
         'SELECT id, username, accesslevel, status, posts, lastpost, lastpstdate, lastip FROM users WHERE id = ? LIMIT 1',
         [$userId]
     );
@@ -814,7 +784,7 @@ function corebb_mod_settle_visible_counts(int $boardId, int $topicId = 0, array 
 function corebb_mod_refresh_board_lastpost(int $boardId): void
 {
     corebb_mod_ensure_schema();
-    $latest = corebb_mod_fetch_one('SELECT id, posttime, posttimeraw FROM posts WHERE boardid = ? AND is_deleted = 0 ORDER BY CAST(posttimeraw AS UNSIGNED) DESC, id DESC LIMIT 1', [$boardId]);
+    $latest = db_one('SELECT id, posttime, posttimeraw FROM posts WHERE boardid = ? AND is_deleted = 0 ORDER BY CAST(posttimeraw AS UNSIGNED) DESC, id DESC LIMIT 1', [$boardId]);
     if ($latest) {
         db_run('UPDATE forums SET lastpstdate = ?, lastpstdatets = ? WHERE id = ?', [
             (string)($latest['posttime'] ?? ''),
@@ -875,8 +845,8 @@ function corebb_mod_mark_topic_deleted_if_empty(int $topicId, int $deletedBy = 0
 function corebb_mod_refresh_topic_from_posts(int $topicId): void
 {
     corebb_mod_ensure_schema();
-    $first = corebb_mod_fetch_one('SELECT id, posterid, title, body, boardid FROM posts WHERE threadid = ? AND is_deleted = 0 ORDER BY id ASC LIMIT 1', [$topicId]);
-    $latest = corebb_mod_fetch_one('SELECT id, posttime, posttimeraw FROM posts WHERE threadid = ? AND is_deleted = 0 ORDER BY CAST(posttimeraw AS UNSIGNED) DESC, id DESC LIMIT 1', [$topicId]);
+    $first = db_one('SELECT id, posterid, title, body, boardid FROM posts WHERE threadid = ? AND is_deleted = 0 ORDER BY id ASC LIMIT 1', [$topicId]);
+    $latest = db_one('SELECT id, posttime, posttimeraw FROM posts WHERE threadid = ? AND is_deleted = 0 ORDER BY CAST(posttimeraw AS UNSIGNED) DESC, id DESC LIMIT 1', [$topicId]);
     if (!$first || !$latest) {
         corebb_mod_refresh_topic_counts($topicId);
         corebb_mod_mark_topic_deleted_if_empty($topicId);

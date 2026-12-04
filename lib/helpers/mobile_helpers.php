@@ -21,20 +21,6 @@ require_once __DIR__ . '/corebb_url_helpers.php';
 const COREBB_VIEW_MODE_COOKIE = 'corebb_view_mode';
 
 /**
- * Return the cookie path used by mobile view-mode preferences.
- *
- * Usage: scope mobile/desktop preference cookies to the active CoreBB install
- * so multiple forums can share a domain without fighting over view mode.
- * Referenced by: corebb_mobile_requested_view_mode().
- *
- * @return string Cookie path rooted at the forum base path.
- */
-function corebb_mobile_cookie_path(): string
-{
-    return corebb_public_base_path();
-}
-
-/**
  * Build a mobile shell URL under the active forum base path.
  *
  * Usage: keep mobile redirects working when CoreBB is installed in /forum/,
@@ -83,7 +69,7 @@ function corebb_mobile_requested_view_mode(): string
         if (!headers_sent()) {
             setcookie(COREBB_VIEW_MODE_COOKIE, $mode, [
                 'expires' => time() + 60 * 60 * 24 * 90,
-                'path' => corebb_mobile_cookie_path(),
+                'path' => corebb_public_base_path(),
                 'secure' => corebb_security_is_https(),
                 'httponly' => true,
                 'samesite' => 'Lax',

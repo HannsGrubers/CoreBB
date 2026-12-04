@@ -68,22 +68,6 @@ function corebb_perf_db_name(): string
 }
 
 /**
- * Fetch one scalar value for performance helpers.
- *
- * Usage: small wrapper around db_value() for count/cache helpers.
- * Referenced by: count, setting, and schema inspection helpers.
- *
- * @param string $sql Parameterized SQL query.
- * @param array<int|string, mixed> $params Bound parameters.
- * @param mixed $default Default value when no value is returned.
- * @return mixed Scalar value or default.
- */
-function corebb_perf_fetch_value(string $sql, array $params = [], $default = null)
-{
-    return db_value($sql, $params, $default);
-}
-
-/**
  * Check whether a table exists in the target database.
  *
  * Usage: keep schema install/repair helpers safe on partially upgraded installs.
@@ -99,7 +83,7 @@ function corebb_perf_table_exists(string $table): bool
     if (array_key_exists($key, $cache)) {
         return $cache[$key];
     }
-    $count = corebb_perf_fetch_value(
+    $count = db_value(
         'SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
         [corebb_perf_db_name(), $table],
         0
@@ -124,7 +108,7 @@ function corebb_perf_column_exists(string $table, string $column): bool
     if (array_key_exists($key, $cache)) {
         return $cache[$key];
     }
-    $count = corebb_perf_fetch_value(
+    $count = db_value(
         'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
         [corebb_perf_db_name(), $table, $column],
         0
@@ -197,7 +181,7 @@ function corebb_perf_quote_identifier(string $identifier): string
  */
 function corebb_perf_index_exists(string $table, string $index): bool
 {
-    $count = corebb_perf_fetch_value(
+    $count = db_value(
         'SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?',
         [corebb_perf_db_name(), $table, $index],
         0
@@ -593,7 +577,7 @@ function corebb_topic_reply_count(array $topicRow): int
 function corebb_topic_post_count(int $topicId): int
 {
     if (corebb_perf_cache_ready()) {
-        $count = corebb_perf_fetch_value('SELECT `postcount` FROM `topics` WHERE `id` = ? LIMIT 1', [$topicId], null);
+        $count = db_value('SELECT `postcount` FROM `topics` WHERE `id` = ? LIMIT 1', [$topicId], null);
         if ($count !== null) {
             return (int)$count;
         }
@@ -612,7 +596,7 @@ function corebb_topic_post_count(int $topicId): int
  */
 function corebb_topic_board_id(int $topicId): int
 {
-    return (int)corebb_perf_fetch_value('SELECT `boardid` FROM `topics` WHERE `id` = ? LIMIT 1', [$topicId], 0);
+    return (int)db_value('SELECT `boardid` FROM `topics` WHERE `id` = ? LIMIT 1', [$topicId], 0);
 }
 
 /**
@@ -626,7 +610,7 @@ function corebb_topic_board_id(int $topicId): int
 function corebb_perf_total_posts(): int
 {
     if (corebb_perf_cache_ready()) {
-        return (int)corebb_perf_fetch_value('SELECT COALESCE(SUM(`postcount`), 0) FROM `forums`', [], 0);
+        return (int)db_value('SELECT COALESCE(SUM(`postcount`), 0) FROM `forums`', [], 0);
     }
     if (corebb_perf_column_exists('posts', 'is_deleted')) {
         return db_count_sql('SELECT COUNT(*) FROM `posts` WHERE `is_deleted` = 0');

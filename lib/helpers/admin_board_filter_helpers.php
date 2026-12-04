@@ -58,6 +58,7 @@ function corebb_admin_board_filter_options(array $viewer): array
     );
 
     $options = [];
+    $tree = corebb_tree_graph();
     foreach ($rows as $row) {
         $boardId = (int)($row['id'] ?? 0);
         if ($boardId <= 0) {
@@ -67,6 +68,16 @@ function corebb_admin_board_filter_options(array $viewer): array
         $categoryName = trim((string)($row['category_name'] ?? ''));
         $boardName = trim((string)($row['name'] ?? ''));
         $label = $categoryName !== '' ? $categoryName . ' / ' . $boardName : $boardName;
+        if ($tree) {
+            $names = [];
+            foreach (array_reverse($tree['categories'][(int)$row['categoryid']]['chain'] ?? []) as $ancestor) {
+                $names[] = $tree['boards'][$ancestor]['name'];
+            }
+            foreach (array_reverse(corebb_tree_chain($tree['forums'],$boardId) ?? []) as $ancestor) {
+                $names[] = $tree['forums'][$ancestor]['name'];
+            }
+            $label = implode(' / ', $names);
+        }
 
         $options[$boardId] = [
             'id' => $boardId,

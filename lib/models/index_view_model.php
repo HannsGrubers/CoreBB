@@ -95,6 +95,36 @@ function corebb_fetch_index_model(?int $expandedCategoryId = null, bool $showEmp
     ];
 
     $openedCategoryIds = [];
+    $tree = corebb_tree_graph();
+    if ($tree) {
+        $requested = (int)$expandedCategoryId;
+        $visible = array_filter($tree['boards'], static fn($cat) => corebb_private_category_visible($cat,$userId,$accessLevel));
+        $parents = array_fill_keys(array_column($visible,'parent_id'), true);
+        if ($requested && !isset($visible[$requested])) { $model['message'] = 'Category unavailable.'; $requested = 0; }
+        $forceOpen = $tree['categories'][$requested ?: (int)$collapsedCategoryId]['chain'] ?? [];
+        if (!$requested) { $model['favorites'] = corebb_index_fetch_favorites($userId); }
+        $open = [];
+        foreach (corebb_tree_order($visible) as $cat) {
+            $id = (int)$cat['id'];
+            $cat['has_subcategories'] = isset($parents[$id]);
+            if ($cat['parent_id'] && empty($open[$cat['parent_id']])) { continue; }
+            $open[$id] = $id !== $collapsedCategoryId && (in_array($id,$forceOpen,true) || $cat['default_open']);
+            if ($open[$id]) {
+                $entry = corebb_index_build_open_category($cat,$userId,$accessLevel,$showEmptyArchiveBoards);
+                $model['openCategories'][] = $entry;
+                if ($id === $requested) {
+                    $model['expandedCategory'] = $entry['category'];
+                    $model['expandedForums'] = $entry['forums'];
+                }
+            } else {
+                $entry = ['category'=>corebb_index_prepare_category_row($cat),'closed'=>true,'forums'=>[]];
+                $model['collapsedCategories'][] = $entry['category'];
+            }
+            $model['directory'][] = $entry;
+            $model['categoryBranches'][(int)$cat['parent_id']][] = $entry;
+        }
+        return $model;
+    }
     if ($expandedCategoryId !== null && $expandedCategoryId > 0) {
         $category = corebb_index_fetch_category($expandedCategoryId);
         if (!$category) {
@@ -217,14 +247,14 @@ function corebb_index_fetch_forums_for_category(
         $prepared = corebb_index_prepare_forum_row($forum);
         if (corebb_index_is_empty_secure_archive_forum($prepared)) {
             $emptySecureArchiveBoards++;
-            if (!$showEmptyArchiveBoards) {
+            if (!$showEmptyArchiveBoards && !corebb_tree_children((int)$forum['id'],(int)$userId,(int)$accessLevel)) {
                 $hiddenEmptyArchiveBoards++;
                 continue;
             }
         }
         $forums[] = $prepared;
     }
-    return $forums;
+    return corebb_tree_graph() ? corebb_tree_order($forums) : $forums;
 }
 
 /**

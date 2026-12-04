@@ -142,20 +142,7 @@ function corebb_auth_random_token(int $bytes = 32): string
 function corebb_auth_prune_login_tokens(): void
 {
     corebb_auth_ensure_schema();
-    @db_run('DELETE FROM user_login_tokens WHERE expires_at < ?', [time()]);
-}
-
-/**
- * Resolve the current client IP for login-token metadata.
- *
- * Usage: capture helpful audit context when a remember-me token is created.
- * Referenced by: corebb_auth_create_login_token().
- *
- * @return string Client IP from the shared security helper or REMOTE_ADDR.
- */
-function corebb_auth_client_ip(): string
-{
-    return (string)corebb_security_client_ip();
+    @db_run('DELETE FROM user_login_tokens WHERE expires_at > 0 AND expires_at < ?', [time()]);
 }
 
 /**
@@ -165,8 +152,8 @@ function corebb_auth_client_ip(): string
  * Referenced by: auth login flow and API auth.
  *
  * @param int $userId User id receiving the token.
- * @param int $expiresAt Unix timestamp when the token should expire.
- * @return array{selector: string, token: string} Raw cookie payload components.
+ * @param int $expiresAt Unix expiry timestamp, or zero for an explicit Never login.
+ * @return array Raw selector and verifier, or an empty array on storage failure.
  */
 function corebb_auth_create_login_token(int $userId, int $expiresAt): array
 {
@@ -176,19 +163,45 @@ function corebb_auth_create_login_token(int $userId, int $expiresAt): array
     $selector = corebb_auth_random_token(18);
     $token = corebb_auth_random_token(32);
     $tokenHash = hash('sha256', $token);
-    $ip = corebb_auth_client_ip();
+    $ip = corebb_security_client_ip();
     $ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
     $now = time();
 
-    db_run(
+    $saved = db_run(
         'INSERT INTO user_login_tokens (user_id, selector, token_hash, expires_at, created_at, last_used_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [$userId, $selector, $tokenHash, $expiresAt, $now, $now, $ip, $ua]
     );
 
+    if (!$saved) { return []; }
     return [
         'selector' => $selector,
         'token' => $token,
     ];
+}
+
+/** Store a signed credential. A Never login has a renewable persistent browser cookie. */
+function corebb_auth_write_login_cookie(array $payload): bool
+{
+    $expires = $payload['expiretime'];
+    if ($expires === 0) {
+        $now = time();
+        $expires = $now + 365 * 86400;
+        $payload['renew_after'] = $now + 30 * 86400;
+    }
+    $cookie = corebb_security_sign_login_cookie($payload);
+    return corebb_security_set_cookie('BoardCookieV3', serialize($cookie), $expires, '/', $GLOBALS['CookieDomain'] ?? '');
+}
+
+/** Only issue a cookie for a stored token that logout or a password reset can revoke. */
+function corebb_auth_issue_login_cookie(int $userId, string $username, int $expiresAt): bool
+{
+    $token = corebb_auth_create_login_token($userId, $expiresAt);
+    if (!$token) { return false; }
+    if (corebb_auth_write_login_cookie(['userid'=>$userId, 'username'=>$username, 'expiretime'=>$expiresAt] + $token)) {
+        return true;
+    }
+    corebb_auth_revoke_login_token($token['selector']);
+    return false;
 }
 
 /**
@@ -202,7 +215,7 @@ function corebb_auth_create_login_token(int $userId, int $expiresAt): array
  * @param string $token Private verifier token from the cookie.
  * @return bool True when the token is current and matches.
  */
-function corebb_auth_verify_login_token(int $userId, string $selector, string $token): bool
+function corebb_auth_verify_login_token(int $userId, string $selector, string $token, bool $never = false): bool
 {
     if ($userId <= 0 || $selector === '' || $token === '') {
         return false;
@@ -213,10 +226,13 @@ function corebb_auth_verify_login_token(int $userId, string $selector, string $t
         return false;
     }
 
-    if ((int)($row['expires_at'] ?? 0) < time()) {
+    $expiresAt = (int)$row['expires_at'];
+    if ($expiresAt === 0 && !$never) { return false; }
+    if ($expiresAt !== 0 && $expiresAt < time()) {
         corebb_auth_revoke_login_token($selector);
         return false;
     }
+    if ($never && $expiresAt !== 0) { return false; }
 
     $expected = (string)($row['token_hash'] ?? '');
     $actual = hash('sha256', $token);
